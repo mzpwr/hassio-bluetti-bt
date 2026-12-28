@@ -14,10 +14,12 @@ from homeassistant.exceptions import ConfigEntryNotReady
 
 from .utils import mac_loggable
 from .const import (
+    DATA_BLE_SEMAPHORE,
     DATA_COORDINATOR,
     DATA_LOCK,
     DOMAIN,
     MANUFACTURER,
+    MAX_CONCURRENT_BLE_CONNECTIONS,
 )
 from .types import FullDeviceConfig
 from .coordinator import PollingCoordinator
@@ -57,7 +59,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data.setdefault(DOMAIN, {})
     hass.data[DOMAIN].setdefault(entry.entry_id, {})
 
-    # Create lock
+    # Create shared BLE concurrency semaphore and per-device lock
+    ble_semaphore = hass.data[DOMAIN].setdefault(
+        DATA_BLE_SEMAPHORE,
+        asyncio.Semaphore(MAX_CONCURRENT_BLE_CONNECTIONS),
+    )
     lock = asyncio.Lock()
 
     # Create coordinator for polling
@@ -66,6 +72,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass,
         config,
         lock,
+        ble_semaphore,
     )
     await coordinator.async_config_entry_first_refresh()
     hass.data[DOMAIN][entry.entry_id].setdefault(DATA_COORDINATOR, coordinator)

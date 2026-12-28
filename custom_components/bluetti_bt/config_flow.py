@@ -68,7 +68,7 @@ class BluettiConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             address = discovery_info.address
             await self.async_set_unique_id(address, raise_on_progress=False)
             self._abort_if_unique_id_configured()
-            name = re.sub("[^A-Z0-9]+", "", discovery_info.name)
+            name = re.sub("[^A-Za-z0-9 ]+", "", discovery_info.name).strip()
 
             manufacturer_data = ManufacturerData.from_dict(
                 discovery_info.manufacturer_data

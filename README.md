@@ -23,6 +23,14 @@ See [bluetti-bt-lib](https://github.com/Patrick762/bluetti-bt-lib?tab=readme-ov-
 ### Available controls:
 See [bluetti-bt-lib](https://github.com/Patrick762/bluetti-bt-lib?tab=readme-ov-file#supported-powerstations-and-data)
 
+### Fork Enhancements (`mzpwr/hassio-bluetti-bt`)
+
+This fork tracks [`mzpwr/bluetti-bt-lib`](https://github.com/mzpwr/bluetti-bt-lib) and adds:
+- Native Home Assistant Bluetooth resolution (`bluetooth.async_ble_device_from_address()`) via `DeviceConnection(ble_device_provider=...)` to avoid raw `BleakScanner` contention with `habluetooth` and other BLE integrations.
+- Shared BLE concurrency semaphore across Bluetti devices (`const.py`, `__init__.py`, `coordinator.py`, `switch.py`, `select.py`).
+- Full encrypted switch/select control support (e.g., `Handsfree 1`, `EL10`, `EL30V2`) with 4-section HA UI grouping (`Controls`, `Sensors`, `Configuration`, `Diagnostic`) and removal of duplicate read-only entities for writable controls.
+- `EntityCategory.CONFIG` → `DIAGNOSTIC` mapping on read-only sensors, `DeviceInfo.name` deprecation fixes, `Handsfree 1` config flow name sanitization fix, and `dev_type` fallback builder.
+
 ### Adding devices or fields
 
 Please use the issue template at [bluetti-bt-lib](https://github.com/Patrick762/bluetti-bt-lib?tab=readme-ov-file#supported-powerstations-and-data)

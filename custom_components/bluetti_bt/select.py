@@ -4,8 +4,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import async_timeout
-from bleak import BleakScanner
-from bleak_retry_connector import BleakClientWithServiceCache, establish_connection
+from homeassistant.components import bluetooth
 from homeassistant.components.select import SelectEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
@@ -16,14 +15,14 @@ from homeassistant.helpers.update_coordinator import (
     CoordinatorEntity,
 )
 
-from bluetti_bt_lib import build_device, BluettiDevice, DeviceWriter, FieldName
+from bluetti_bt_lib import BluettiDevice, DeviceConnection, DeviceWriter, DeviceWriterConfig, FieldName
 from bluetti_bt_lib.fields import SelectField
 
 from .types import FullDeviceConfig, get_category
 from . import device_info as dev_info, get_unique_id
-from .const import DATA_COORDINATOR, DATA_LOCK, DOMAIN
+from .const import DATA_BLE_SEMAPHORE, DATA_COORDINATOR, DATA_LOCK, DOMAIN
 from .coordinator import PollingCoordinator
-from .utils import mac_loggable, unique_id_logable
+from .utils import build_bluetti_device, mac_loggable, unique_id_logable
 
 
 async def async_setup_entry(
@@ -34,14 +33,11 @@ async def async_setup_entry(
     config = FullDeviceConfig.from_dict(entry.data)
     coordinator = hass.data[DOMAIN][entry.entry_id][DATA_COORDINATOR]
     lock = hass.data[DOMAIN][entry.entry_id][DATA_LOCK]
+    ble_semaphore = hass.data[DOMAIN].get(DATA_BLE_SEMAPHORE)
 
     logger = logging.getLogger(
         f"{__name__}.{mac_loggable(config.address).replace(':', '_')}"
     )
-
-    if config.use_encryption is True:
-        logger.info("Controls are disabled on encrypted devices")
-        return None
 
     if config is None or not isinstance(coordinator, PollingCoordinator):
         logger.error("No coordinator found")
@@ -52,7 +48,10 @@ async def async_setup_entry(
     device_info = dev_info(entry)
 
     # Add switches
-    bluetti_device = build_device(config.name)
+    bluetti_device = build_bluetti_device(config.name, config.dev_type)
+    if bluetti_device is None:
+        logger.error("Unsupported device type: %s (%s)", config.name, config.dev_type)
+        return None
 
     switches_to_add = []
     switch_fields = bluetti_device.get_select_fields()
@@ -68,6 +67,8 @@ async def async_setup_entry(
                 field,
                 lock,
                 category=category,
+                use_encryption=config.use_encryption,
+                ble_semaphore=ble_semaphore,
                 logger=logger,
             )
         )
@@ -87,14 +88,18 @@ class BluettiSelect(CoordinatorEntity, SelectEntity):
         field: SelectField,
         lock: asyncio.Lock,
         category: EntityCategory | None = None,
+        use_encryption: bool = False,
+        ble_semaphore: asyncio.Semaphore | None = None,
         logger: logging.Logger = logging.getLogger(),
     ):
         """Init entity."""
         super().__init__(coordinator)
         self.coordinator = coordinator
+        self._use_encryption = use_encryption
+        self._ble_semaphore = ble_semaphore
         self._logger = logger
 
-        e_name = f"{device_info.get('name')} {field.name}"
+        e_name = f"{device_info.name} {field.name}"
         self._bluetti_device = bluetti_device
         self._address = address
         self._field = field
@@ -186,33 +191,48 @@ class BluettiSelect(CoordinatorEntity, SelectEntity):
         )
         await self.write_to_device(option)
 
+    async def _send_write(self, state: str) -> bool:
+        connection = DeviceConnection(
+            self._address,
+            use_encryption=self._use_encryption,
+            ble_device_provider=lambda: bluetooth.async_ble_device_from_address(
+                self.hass, self._address, connectable=True
+            ),
+        )
+        writer = DeviceWriter(
+            None,
+            self._bluetti_device,
+            DeviceWriterConfig(
+                timeout=25 if self._use_encryption else 15,
+                use_encryption=self._use_encryption,
+            ),
+            lock=self._lock,
+            connection=connection,
+        )
+        try:
+            async with async_timeout.timeout(30 if self._use_encryption else 15):
+                ok = await writer.write(self._field.name, state)
+                if ok:
+                    await asyncio.sleep(0.5)
+                return bool(ok)
+        finally:
+            await connection.disconnect()
+
     async def write_to_device(self, state: str):
         """Write to device."""
 
         try:
-            device = await BleakScanner.find_device_by_address(self._address, timeout=5)
+            if self._ble_semaphore is not None:
+                async with self._ble_semaphore:
+                    sent = await self._send_write(state)
+            else:
+                sent = await self._send_write(state)
 
-            if device is None:
+            if not sent:
                 return
 
-            client = await establish_connection(
-                BleakClientWithServiceCache,
-                device,
-                device.name or "Unknown Device",
-                max_attempts=10,
-            )
-
-            if not client.is_connected:
-                return
-
-            writer = DeviceWriter(client, self._bluetti_device, lock=self._lock)
-
-            async with async_timeout.timeout(15):
-                # Send command
-                await writer.write(self._field.name, state)
-
-                # Wait until device has changed value, otherwise reading register might reset it
-                await asyncio.sleep(5)
+            # Wait until device has changed value (outside BLE semaphore)
+            await asyncio.sleep(5)
 
         except TimeoutError:
             self._logger.error("Timed out for device %s", mac_loggable(self._address))

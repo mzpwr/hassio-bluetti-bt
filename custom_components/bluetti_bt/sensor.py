@@ -12,12 +12,12 @@ from homeassistant.const import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
-from bluetti_bt_lib import build_device, FieldName, get_unit
+from bluetti_bt_lib import FieldName, get_unit
 
 from . import device_info as dev_info, get_unique_id, FullDeviceConfig
 from .const import DATA_COORDINATOR, DOMAIN, MANUFACTURER
 from .coordinator import PollingCoordinator
-from .utils import mac_loggable, unique_id_logable
+from .utils import build_bluetti_device, mac_loggable, unique_id_logable
 from .types import get_device_class, get_state_class, get_category
 
 
@@ -42,13 +42,13 @@ async def async_setup_entry(
     device_info = dev_info(entry)
 
     # Add sensors
-    bluetti_device = build_device(config.name)
+    bluetti_device = build_bluetti_device(config.name, config.dev_type)
+    if bluetti_device is None:
+        logger.error("Unsupported device type: %s (%s)", config.name, config.dev_type)
+        return None
 
     sensors_to_add = []
     sensor_fields = bluetti_device.get_sensor_fields()
-
-    if config.use_encryption:
-        sensor_fields = sensor_fields + bluetti_device.get_select_fields()
 
     for field in sensor_fields:
         field_name = FieldName(field.name)
@@ -59,7 +59,9 @@ async def async_setup_entry(
         unit = get_unit(field_name)
         device_class = get_device_class(field_name)
         state_class = get_state_class(field_name)
-        category = None if config.use_encryption else get_category(field_name)
+        category = get_category(field_name)
+        if category == EntityCategory.CONFIG:
+            category = EntityCategory.DIAGNOSTIC
 
         if unit is not None:
             sensors_to_add.append(
@@ -100,7 +102,7 @@ async def async_setup_entry(
         category = get_category(field_name)
 
         for num in range(1, bluetti_device.max_packs + 1):
-            main_name = dev_info(entry).get("name")
+            main_name = dev_info(entry).name
             device_info = DeviceInfo(
                 identifiers={(DOMAIN, f"{config.address}_pack_{num}")},
                 name=f"{main_name} Battery Pack {num}",
@@ -184,10 +186,10 @@ class BluettiSensor(CoordinatorEntity, SensorEntity):
         self._logger = logger
 
         self._attr_has_entity_name = True
-        e_name = f"{device_info.get('name')} {response_key}"
+        e_name = f"{device_info.name} {response_key}"
 
         if cell_num is not None:
-            e_name = f"{device_info.get('name')} {response_key} {cell_num}"
+            e_name = f"{device_info.name} {response_key} {cell_num}"
 
         self._address = address
         self._response_key = (

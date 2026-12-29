@@ -23,7 +23,7 @@ class TestBTNames(unittest.TestCase):
             if not isinstance(local_name, str):
                 continue
 
-            self.assertGreaterEqual(len(local_name.strip("*")), 2)
+            self.assertGreaterEqual(len(local_name.strip("*")), 3)
 
     def test_device_names(self):
         matchers: List[str] = []
@@ -41,6 +41,9 @@ class TestBTNames(unittest.TestCase):
                 covered_classes.add(cls)
 
         for name, cls in DEVICES.items():
+            # Home Assistant bluetooth matchers forbid wildcards in the first 3 chars.
+            if len(name) < 3:
+                continue
             found = [
                 m
                 for m in matchers

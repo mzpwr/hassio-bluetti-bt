@@ -220,10 +220,7 @@ class BluettiSwitch(CoordinatorEntity, SwitchEntity):
         )
         try:
             async with async_timeout.timeout(30 if self._use_encryption else 15):
-                ok = await writer.write(self._field.name, state)
-                if ok:
-                    await asyncio.sleep(0.5)
-                return bool(ok)
+                return bool(await writer.write(self._field.name, state))
         finally:
             await connection.disconnect()
 

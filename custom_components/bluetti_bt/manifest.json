@@ -2,6 +2,7 @@
     "domain": "bluetti_bt",
     "name": "Bluetti BT",
     "bluetooth": [
+        { "manufacturer_id": 19522, "connectable": true },
         { "local_name": "AC1*" },
         { "local_name": "AC2*" },
         { "local_name": "AC3*" },
@@ -34,7 +35,7 @@
     "iot_class": "local_polling",
     "issue_tracker": "https://github.com/mzpwr/hassio-bluetti-bt/issues",
     "requirements": [
-        "bluetti-bt-lib @ https://github.com/mzpwr/bluetti-bt-lib/archive/fb960f83b2a109de693cecd95a95418efe117435.zip"
+        "bluetti-bt-lib @ https://github.com/mzpwr/bluetti-bt-lib/archive/7f5fb35336f7f70fb5f1b136cc9ee2b9026cbf37.zip"
     ],
-    "version": "0.2.3"
+    "version": "0.2.4"
 }

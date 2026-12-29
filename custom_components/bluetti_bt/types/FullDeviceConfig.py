@@ -29,3 +29,10 @@ class FullDeviceConfig:
             initial,
             OptionalDeviceConfig.from_dict(raw),
         )
+
+    @staticmethod
+    def from_entry(entry: Any):
+        """Build FullDeviceConfig merging entry.options over entry.data."""
+        options = getattr(entry, "options", None) or {}
+        merged: Dict[str, Any] = {**entry.data, **options}
+        return FullDeviceConfig.from_dict(merged)

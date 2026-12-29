@@ -25,12 +25,17 @@ See [bluetti-bt-lib](https://github.com/Patrick762/bluetti-bt-lib?tab=readme-ov-
 
 ### Fork Enhancements (`mzpwr/hassio-bluetti-bt`)
 
-This fork tracks [`mzpwr/bluetti-bt-lib`](https://github.com/mzpwr/bluetti-bt-lib) (currently pinned to `fb960f8` / full Block A — see the [library docs & roadmap](https://github.com/mzpwr/bluetti-bt-lib/blob/main/docs/README.md)) and adds:
+This fork tracks [`mzpwr/bluetti-bt-lib`](https://github.com/mzpwr/bluetti-bt-lib) (currently pinned to `7f5fb35` / Wave 5 — see the [library docs & roadmap](https://github.com/mzpwr/bluetti-bt-lib/blob/main/docs/README.md)) and adds:
+- **Phase 1 BLE Resilience & Lifecycle (`v0.2.4`)**:
+  - Wires `max_retries` into `DeviceConnection(max_attempts=...)` (default `3` for new entries) and adds bounded exponential backoff (up to `300 s`) for unreachable devices, with automatic static register cache invalidation on recovery from extended outages.
+  - Implements `async_unload_entry()` + live options reload listener so changing polling interval, timeout, or max retries applies **immediately without restarting Home Assistant**.
+  - Edge-triggered poll failure & recovery logging (logs `WARNING` once on failure, `DEBUG` while failing, `INFO` once on recovery).
+  - HA-native `config_flow.py` (`recognize_device` via `bluetooth.async_ble_device_from_address()` + `ble_semaphore` + `max_attempts=2`), `manufacturer_id: 19522` (`0x4C42`) discovery in `manifest.json` for passive scanners & ESPHome Bluetooth proxies, and manual model + encryption setup fallback.
+- **Wave 5 & Block A BLE transport hardening & speedups** via `mzpwr/bluetti-bt-lib@7f5fb35`: 24-hour TTL static register session caching, strict Modbus response validation, zero AES key/IV log hygiene, DER/variable-length ECDSA signature support, `OneWaySwitchField`, register block coalescing (~2.7×–4× fewer BLE round-trips with automatic per-field Modbus exception fallback), stale GATT service cache recovery (Issue #111), multi-packet Modbus RTU reassembly with CRC-16 validation, and Modbus `0x06` write-ack confirmation (Issue #105).
 - **Native Home Assistant Bluetooth resolution** (`bluetooth.async_ble_device_from_address()`) via `DeviceConnection(ble_device_provider=...)` to avoid raw `BleakScanner` contention with `habluetooth` and other BLE integrations (such as `ef_ble`).
-- **Block A BLE transport hardening & speedups** via `mzpwr/bluetti-bt-lib@fb960f8`: register block coalescing (~2.7×–4× fewer BLE round-trips with automatic per-field Modbus exception fallback), stale GATT service cache recovery (`use_services_cache=False` retry, Issue #111), multi-packet Modbus RTU reassembly with CRC-16 validation, and Modbus `0x06` write-ack confirmation (Issue #105).
-- **Shared BLE concurrency semaphore** across Bluetti devices (`const.py`, `__init__.py`, `coordinator.py`, `switch.py`, `select.py`).
+- **Shared BLE concurrency semaphore** across Bluetti devices (`const.py`, `__init__.py`, `coordinator.py`, `config_flow.py`, `switch.py`, `select.py`).
 - **Full encrypted switch/select control support** (e.g., `Handsfree 1`, `EL10`, `EL30V2`) with 4-section HA UI grouping (`Controls`, `Sensors`, `Configuration`, `Diagnostic`) and removal of duplicate read-only entities for writable controls.
-- **Compatibility & UX fixes**: `EntityCategory.CONFIG` → `DIAGNOSTIC` mapping on read-only sensors, `DeviceInfo.name` deprecation fixes, `Handsfree 1` config flow name sanitization fix, `dev_type` fallback builder, `BATTERY_SOH`/`BATTERY_TEMPERATURE` device/state classes, and updated `en.json`/`de.json` translations + valid `>= 3`-char Bluetooth manifest matchers.
+- **Compatibility & UX fixes**: `EntityCategory.CONFIG` → `DIAGNOSTIC` mapping on read-only sensors, `DeviceInfo.name` deprecation fixes, `Handsfree 1` config flow name sanitization fix, `dev_type` fallback builder, `BATTERY_SOH`/`BATTERY_TEMPERATURE` device/state classes, and updated `en.json`/`de.json`/`pt-BR.json` translations + valid `>= 3`-char Bluetooth manifest matchers.
 
 ### Adding devices or fields
 

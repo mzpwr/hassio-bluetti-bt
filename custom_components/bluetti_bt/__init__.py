@@ -35,7 +35,7 @@ PLATFORMS: List[Platform] = [
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Bluetti Powerstation from a config entry."""
 
-    config = FullDeviceConfig.from_dict(entry.data)
+    config = FullDeviceConfig.from_entry(entry)
 
     if config is None:
         logging.getLogger(__name__).error(
@@ -75,8 +75,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         ble_semaphore,
     )
     await coordinator.async_config_entry_first_refresh()
-    hass.data[DOMAIN][entry.entry_id].setdefault(DATA_COORDINATOR, coordinator)
-    hass.data[DOMAIN][entry.entry_id].setdefault(DATA_LOCK, lock)
+    hass.data[DOMAIN][entry.entry_id][DATA_COORDINATOR] = coordinator
+    hass.data[DOMAIN][entry.entry_id][DATA_LOCK] = lock
+
+    # Reload entry automatically when options change (no HA restart required)
+    entry.async_on_unload(entry.add_update_listener(_async_update_listener))
 
     logger.debug("Creating entities")
     # Setup platforms
@@ -87,9 +90,27 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return True
 
 
+async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Reload config entry when options are updated."""
+    await hass.config_entries.async_reload(entry.entry_id)
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Unload a Bluetti BT config entry and close its BLE connection cleanly."""
+    unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unload_ok:
+        domain_data = hass.data.get(DOMAIN, {})
+        entry_data = domain_data.pop(entry.entry_id, None)
+        if isinstance(entry_data, dict):
+            coordinator = entry_data.get(DATA_COORDINATOR)
+            if isinstance(coordinator, PollingCoordinator):
+                await coordinator.async_shutdown()
+    return unload_ok
+
+
 def device_info(entry: ConfigEntry):
     """Device info."""
-    config = FullDeviceConfig.from_dict(entry.data)
+    config = FullDeviceConfig.from_entry(entry)
 
     if config is None:
         return None

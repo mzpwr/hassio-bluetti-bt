@@ -25,11 +25,12 @@ See [bluetti-bt-lib](https://github.com/Patrick762/bluetti-bt-lib?tab=readme-ov-
 
 ### Fork Enhancements (`mzpwr/hassio-bluetti-bt`)
 
-This fork tracks [`mzpwr/bluetti-bt-lib`](https://github.com/mzpwr/bluetti-bt-lib) and adds:
-- Native Home Assistant Bluetooth resolution (`bluetooth.async_ble_device_from_address()`) via `DeviceConnection(ble_device_provider=...)` to avoid raw `BleakScanner` contention with `habluetooth` and other BLE integrations.
-- Shared BLE concurrency semaphore across Bluetti devices (`const.py`, `__init__.py`, `coordinator.py`, `switch.py`, `select.py`).
-- Full encrypted switch/select control support (e.g., `Handsfree 1`, `EL10`, `EL30V2`) with 4-section HA UI grouping (`Controls`, `Sensors`, `Configuration`, `Diagnostic`) and removal of duplicate read-only entities for writable controls.
-- `EntityCategory.CONFIG` → `DIAGNOSTIC` mapping on read-only sensors, `DeviceInfo.name` deprecation fixes, `Handsfree 1` config flow name sanitization fix, and `dev_type` fallback builder.
+This fork tracks [`mzpwr/bluetti-bt-lib`](https://github.com/mzpwr/bluetti-bt-lib) (currently pinned to `66c0754` / Block A — see the [library docs & roadmap](https://github.com/mzpwr/bluetti-bt-lib/blob/main/docs/README.md)) and adds:
+- **Native Home Assistant Bluetooth resolution** (`bluetooth.async_ble_device_from_address()`) via `DeviceConnection(ble_device_provider=...)` to avoid raw `BleakScanner` contention with `habluetooth` and other BLE integrations (such as `ef_ble`).
+- **Block A BLE transport hardening & speedups** via `mzpwr/bluetti-bt-lib@66c0754`: register block coalescing (~2.7×–4× fewer BLE round-trips with automatic per-field Modbus exception fallback), stale GATT service cache recovery (`use_services_cache=False` retry, Issue #111), and multi-packet Modbus RTU reassembly with CRC-16 validation.
+- **Shared BLE concurrency semaphore** across Bluetti devices (`const.py`, `__init__.py`, `coordinator.py`, `switch.py`, `select.py`).
+- **Full encrypted switch/select control support** (e.g., `Handsfree 1`, `EL10`, `EL30V2`) with 4-section HA UI grouping (`Controls`, `Sensors`, `Configuration`, `Diagnostic`) and removal of duplicate read-only entities for writable controls.
+- **Compatibility & UX fixes**: `EntityCategory.CONFIG` → `DIAGNOSTIC` mapping on read-only sensors, `DeviceInfo.name` deprecation fixes, `Handsfree 1` config flow name sanitization fix, `dev_type` fallback builder, `BATTERY_SOH`/`BATTERY_TEMPERATURE` device/state classes, and updated `en.json`/`de.json` translations + valid `>= 3`-char Bluetooth manifest matchers.
 
 ### Adding devices or fields
 

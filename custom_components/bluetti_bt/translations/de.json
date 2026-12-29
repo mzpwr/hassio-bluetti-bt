@@ -277,6 +277,66 @@
       },
       "pack_cell_voltages": {
         "name": "Spannung Zelle {cell_num}"
+      },
+      "b_alt_c": {
+        "name": "Lichtmaschine Strom"
+      },
+      "b_alt_io_p": {
+        "name": "Lichtmaschine Leistung"
+      },
+      "b_alt_v": {
+        "name": "Lichtmaschine Spannung"
+      },
+      "b_io_p": {
+        "name": "Batterieleistung"
+      },
+      "b_v": {
+        "name": "Batteriespannung"
+      },
+      "battery_soh": {
+        "name": "Batteriezustand (SOH)"
+      },
+      "battery_temperature": {
+        "name": "Batterietemperatur"
+      },
+      "ctrl_grid_max_export_power": {
+        "name": "Netz max. Einspeiseleistung"
+      },
+      "ctrl_grid_max_import_power": {
+        "name": "Netz max. Bezugsleistung"
+      },
+      "ctrl_working_mode": {
+        "name": "Betriebsmodus"
+      },
+      "dc_2_o_c": {
+        "name": "DC 2 Ausgangsstrom"
+      },
+      "dc_2_o_p_total": {
+        "name": "DC 2 Ausgangsleistung"
+      },
+      "dc_2_o_v": {
+        "name": "DC 2 Ausgangsspannung"
+      },
+      "house_load_power": {
+        "name": "Hausverbrauch Leistung"
+      },
+      "pv_s3_current": {
+        "name": "PV S3 Strom"
+      },
+      "pv_s3_power": {
+        "name": "PV S3 Leistung"
+      },
+      "pv_s3_voltage": {
+        "name": "PV S3 Spannung"
+      },
+      "total_grid_consumption": {
+        "name": "Gesamter Netzbezug"
+      },
+      "total_grid_feed": {
+        "name": "Gesamte Netzeinspeisung"
+      },
+      "total_load_consumption": {
+        "name": "Gesamter Lastverbrauch"
       }
     },
     "switch": {
@@ -303,6 +363,18 @@
       },
       "ctrl_power_off": {
         "name": "Ausschalter"
+      },
+      "ctrl_charge_from_grid": {
+        "name": "Vom Netz laden"
+      },
+      "ctrl_grid_stabilizing": {
+        "name": "Netzstabilisierung"
+      },
+      "ctrl_time_of_use": {
+        "name": "Nutzungszeitmodus"
+      },
+      "ctrl_working_mode": {
+        "name": "Betriebsmodus"
       }
     },
     "select": {
@@ -326,6 +398,9 @@
       },
       "ctrl_ups_mode": {
         "name": "UPS Modus"
+      },
+      "ctrl_working_mode": {
+        "name": "Betriebsmodus"
       }
     },
     "binary_sensor": {
@@ -367,6 +442,18 @@
       },
       "power_lifting_on": {
         "name": "Power Lifting"
+      },
+      "ctrl_charge_from_grid": {
+        "name": "Vom Netz laden"
+      },
+      "ctrl_grid_stabilizing": {
+        "name": "Netzstabilisierung"
+      },
+      "ctrl_time_of_use": {
+        "name": "Nutzungszeitmodus"
+      },
+      "ctrl_working_mode": {
+        "name": "Betriebsmodus"
       }
     }
   }

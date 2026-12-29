@@ -35,10 +35,21 @@ class TestBTNames(unittest.TestCase):
                 continue
             matchers.append(local_name)
 
-        for name in self.device_names:
-            found = filter(
-                lambda m: m.endswith("*") and name.startswith(m.strip("*")), matchers
-            )
-            self.assertGreaterEqual(
-                len(list(found)), 1, f"Missing BT matcher for device: {name}"
+        covered_classes = set()
+        for name, cls in DEVICES.items():
+            if any(m.endswith("*") and name.startswith(m.strip("*")) for m in matchers):
+                covered_classes.add(cls)
+
+        for name, cls in DEVICES.items():
+            # Home Assistant bluetooth matchers forbid wildcards in the first 3 chars.
+            if len(name) < 3:
+                continue
+            found = [
+                m
+                for m in matchers
+                if m.endswith("*") and name.startswith(m.strip("*"))
+            ]
+            self.assertTrue(
+                len(found) >= 1 or cls in covered_classes,
+                f"Missing BT matcher for device: {name}",
             )

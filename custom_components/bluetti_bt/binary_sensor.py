@@ -10,13 +10,12 @@ from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import (
     CoordinatorEntity,
 )
-from bluetti_bt_lib import build_device
 
 from .types import FullDeviceConfig
 from . import device_info as dev_info, get_unique_id
 from .const import DATA_COORDINATOR, DOMAIN
 from .coordinator import PollingCoordinator
-from .utils import mac_loggable, unique_id_logable
+from .utils import build_bluetti_device, mac_loggable, unique_id_logable
 
 
 async def async_setup_entry(
@@ -39,13 +38,13 @@ async def async_setup_entry(
     device_info = dev_info(entry)
 
     # Add sensors
-    bluetti_device = build_device(config.name)
+    bluetti_device = build_bluetti_device(config.name, config.dev_type)
+    if bluetti_device is None:
+        logger.error("Unsupported device type: %s (%s)", config.name, config.dev_type)
+        return None
 
     sensors_to_add = []
     bool_fields = bluetti_device.get_bool_fields()
-
-    if config.use_encryption:
-        bool_fields = bool_fields + bluetti_device.get_switch_fields()
 
     for field in bool_fields:
         sensors_to_add.append(
@@ -77,7 +76,7 @@ class BluettiBinarySensor(CoordinatorEntity, BinarySensorEntity):
         self.coordinator = coordinator
         self._logger = logger
 
-        e_name = f"{device_info.get('name')} {response_key}"
+        e_name = f"{device_info.name} {response_key}"
         self._address = address
         self._response_key = response_key
         self._unavailable_counter = 5

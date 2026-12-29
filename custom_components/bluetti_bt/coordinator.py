@@ -7,9 +7,13 @@ import logging
 from homeassistant.components import bluetooth
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
-from bluetti_bt_lib import build_device, DeviceReader, DeviceReaderConfig
+from bluetti_bt_lib import (
+    DeviceConnection,
+    DeviceReader,
+    DeviceReaderConfig,
+)
 
-from .utils import mac_loggable
+from .utils import build_bluetti_device, mac_loggable
 from .types import FullDeviceConfig
 
 
@@ -21,6 +25,7 @@ class PollingCoordinator(DataUpdateCoordinator):
         hass: HomeAssistant,
         config: FullDeviceConfig,
         lock: asyncio.Lock,
+        ble_semaphore: asyncio.Semaphore | None = None,
     ):
         """Initialize coordinator."""
         super().__init__(
@@ -33,16 +38,25 @@ class PollingCoordinator(DataUpdateCoordinator):
         )
 
         self.config = config
+        self._ble_semaphore = ble_semaphore
+        self._connection: DeviceConnection | None = None
         self.reader = None
 
         # Create client
         self.logger.info("Creating client for %s", config.name)
-        bluetti_device = build_device(config.name)
+        bluetti_device = build_bluetti_device(config.name, config.dev_type)
 
         if bluetti_device is None:
             self.logger.error("Device is unknown type: %s", config.name)
             return
 
+        self._connection = DeviceConnection(
+            config.address,
+            use_encryption=config.use_encryption,
+            ble_device_provider=lambda: bluetooth.async_ble_device_from_address(
+                self.hass, config.address, connectable=True
+            ),
+        )
         self.reader = DeviceReader(
             config.address,
             bluetti_device,
@@ -50,16 +64,21 @@ class PollingCoordinator(DataUpdateCoordinator):
             DeviceReaderConfig(
                 config.polling_timeout,
                 config.use_encryption,
+                keep_alive_seconds=0,
             ),
             lock,
+            connection=self._connection,
         )
 
-    async def _async_update_data(self):
-        """Fetch data from API endpoint.
+    async def _read_and_disconnect(self):
+        try:
+            return await self.reader.read()
+        finally:
+            if self._connection is not None and self._connection.is_connected:
+                await self._connection.disconnect()
 
-        This is the place to pre-process the data to lookup tables
-        so entities can quickly look up their data.
-        """
+    async def _async_update_data(self):
+        """Fetch data from API endpoint."""
 
         # Check if device is connected
         if (
@@ -80,4 +99,8 @@ class PollingCoordinator(DataUpdateCoordinator):
             self.last_update_success = False
             return None
 
-        return await self.reader.read()
+        if self._ble_semaphore is not None:
+            async with self._ble_semaphore:
+                return await self._read_and_disconnect()
+
+        return await self._read_and_disconnect()

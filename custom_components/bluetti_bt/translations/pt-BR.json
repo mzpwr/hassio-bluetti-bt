@@ -6,16 +6,34 @@
           "address": "Dispositivo",
           "type": "Modelo (obrigatório para dispositivos PBOX)"
         }
+      },
+      "manual": {
+        "title": "Configuração manual do Bluetti BT",
+        "description": "Configure o dispositivo Bluetti manualmente quando a detecção automática não estiver disponível.",
+        "data": {
+          "address": "Endereço MAC Bluetooth",
+          "name": "Nome do dispositivo (opcional)",
+          "type": "Modelo do dispositivo",
+          "use_encryption": "Usar criptografia Bluetooth"
+        }
       }
+    },
+    "error": {
+      "invalid_address": "Informe um endereço MAC Bluetooth válido",
+      "unsupported_device": "Modelo de dispositivo selecionado não é suportado"
+    },
+    "abort": {
+      "no_unconfigured_devices": "Nenhum dispositivo encontrado",
+      "already_configured": "O dispositivo já está configurado"
     }
   },
   "options": {
     "step": {
       "init": {
         "data": {
-          "polling_interval": "Intervalo de consulta em segundos (reinicialização necessária)",
-          "polling_timeout": "Tempo limite de consulta em segundos (reinicialização necessária)",
-          "max_retries": "Quantidade máxima de tentativas de conexão (reinicialização necessária)"
+          "polling_interval": "Intervalo de consulta em segundos",
+          "polling_timeout": "Tempo limite de consulta em segundos",
+          "max_retries": "Quantidade máxima de tentativas de conexão"
         }
       }
     },

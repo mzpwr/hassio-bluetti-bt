@@ -36,7 +36,7 @@ async def async_setup_entry(
 ) -> None:
     """Setup switch entities."""
 
-    config = FullDeviceConfig.from_dict(entry.data)
+    config = FullDeviceConfig.from_entry(entry)
     coordinator = hass.data[DOMAIN][entry.entry_id][DATA_COORDINATOR]
     lock = hass.data[DOMAIN][entry.entry_id][DATA_LOCK]
     ble_semaphore = hass.data[DOMAIN].get(DATA_BLE_SEMAPHORE)
@@ -74,6 +74,7 @@ async def async_setup_entry(
                 lock,
                 category=category,
                 use_encryption=config.use_encryption,
+                max_retries=config.max_retries,
                 ble_semaphore=ble_semaphore,
                 logger=logger,
             )
@@ -95,6 +96,7 @@ class BluettiSwitch(CoordinatorEntity, SwitchEntity):
         lock: asyncio.Lock,
         category: EntityCategory | None = None,
         use_encryption: bool = False,
+        max_retries: int = 3,
         ble_semaphore: asyncio.Semaphore | None = None,
         logger: logging.Logger = logging.getLogger(),
     ):
@@ -102,6 +104,7 @@ class BluettiSwitch(CoordinatorEntity, SwitchEntity):
         super().__init__(coordinator)
         self.coordinator = coordinator
         self._use_encryption = use_encryption
+        self._max_retries = max_retries
         self._ble_semaphore = ble_semaphore
         self._logger = logger
 
@@ -207,6 +210,7 @@ class BluettiSwitch(CoordinatorEntity, SwitchEntity):
             ble_device_provider=lambda: bluetooth.async_ble_device_from_address(
                 self.hass, self._address, connectable=True
             ),
+            max_attempts=self._max_retries,
         )
         writer = DeviceWriter(
             None,

@@ -26,7 +26,7 @@ class OptionalDeviceConfig:
         return OptionalDeviceConfig(
             raw.get(CONF_POLLING_INTERVAL, 20),
             raw.get(CONF_POLLING_TIMEOUT, 45),
-            raw.get(CONF_MAX_RETRIES, 5),
+            raw.get(CONF_MAX_RETRIES, 3),
         )
 
     def validate(self) -> str | None:

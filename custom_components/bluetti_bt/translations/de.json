@@ -5,19 +5,34 @@
         "data": {
           "address": "Gerät"
         }
+      },
+      "manual": {
+        "title": "Manuelle Bluetti BT Einrichtung",
+        "description": "Konfiguriere das Bluetti-Gerät manuell, falls die automatische Erkennung fehlschlägt.",
+        "data": {
+          "address": "Bluetooth MAC-Adresse",
+          "name": "Gerätename (optional)",
+          "type": "Gerätemodell",
+          "use_encryption": "Bluetooth-Verschlüsselung verwenden"
+        }
       }
     },
+    "error": {
+      "invalid_address": "Bitte gib eine gültige Bluetooth MAC-Adresse ein",
+      "unsupported_device": "Ausgewähltes Gerätemodell wird nicht unterstützt"
+    },
     "abort": {
-      "no_unconfigured_devices": "Keine Geräte gefunden"
+      "no_unconfigured_devices": "Keine Geräte gefunden",
+      "already_configured": "Gerät ist bereits konfiguriert"
     }
   },
   "options": {
     "step": {
       "init": {
         "data": {
-          "polling_interval": "Datenabruf-Intervall in Sekunden (Neustart erforderlich)",
-          "polling_timeout": "Datenabruf-Timeout in Sekunden (Neustart erforderlich)",
-          "max_retries": "Maximale Verbindungsversuche (Neustart erforderlich)"
+          "polling_interval": "Datenabruf-Intervall in Sekunden",
+          "polling_timeout": "Datenabruf-Timeout in Sekunden",
+          "max_retries": "Maximale Verbindungsversuche"
         }
       }
     },

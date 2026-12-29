@@ -26,7 +26,7 @@ async def async_setup_entry(
 ) -> None:
     """Setup sensor entities."""
 
-    config = FullDeviceConfig.from_dict(entry.data)
+    config = FullDeviceConfig.from_entry(entry)
     coordinator = hass.data[DOMAIN][entry.entry_id][DATA_COORDINATOR]
 
     logger = logging.getLogger(

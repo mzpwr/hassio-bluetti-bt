@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -10,8 +11,6 @@ from tests.coordinator_test import _ensure_ha_stubs  # noqa: E402
 
 _ensure_ha_stubs()
 
-from homeassistant.components.bluetooth import BluetoothServiceInfoBleak  # noqa: E402
-from homeassistant.config_entries import ConfigEntry  # noqa: E402
 from bluetti_bt_lib import DeviceRecognizerResult  # noqa: E402
 
 import custom_components.bluetti_bt as integration  # noqa: E402
@@ -37,16 +36,47 @@ from custom_components.bluetti_bt.types import (  # noqa: E402
 )
 
 
+class FakeConfigEntry:
+    """Minimal ConfigEntry stand-in compatible across Home Assistant versions."""
+
+    def __init__(self, entry_id="entry_1", title="AC60", data=None, options=None):
+        self.entry_id = entry_id
+        self.title = title
+        self.data = data or {}
+        self.options = options or {}
+        self._unload_callbacks = []
+        self._update_listeners = []
+
+    def add_update_listener(self, listener):
+        self._update_listeners.append(listener)
+        return lambda: None
+
+    def async_on_unload(self, cb):
+        self._unload_callbacks.append(cb)
+
+
 def _make_hass():
     hass = MagicMock()
     hass.loop = asyncio.get_running_loop()
     hass.data = {}
+    hass.bus = MagicMock()
+    hass.is_running = True
     hass.config_entries = MagicMock()
     hass.config_entries.async_forward_entry_setups = AsyncMock(return_value=True)
     hass.config_entries.async_unload_platforms = AsyncMock(return_value=True)
     hass.config_entries.async_reload = AsyncMock(return_value=True)
     hass.config_entries.async_update_entry = MagicMock()
     return hass
+
+
+def _make_flow(hass) -> BluettiConfigFlow:
+    flow = BluettiConfigFlow()
+    flow.hass = hass
+    flow.context = {}
+    flow.async_set_unique_id = AsyncMock()
+    flow._abort_if_unique_id_configured = MagicMock()
+    flow._async_current_ids = MagicMock(return_value=set())
+    return flow
 
 
 class TestConfigMergingAndDefaults(unittest.TestCase):
@@ -57,7 +87,7 @@ class TestConfigMergingAndDefaults(unittest.TestCase):
         self.assertEqual(opt.max_retries, 3)
 
     def test_full_device_config_from_entry_merges_options_over_data(self):
-        entry = ConfigEntry(
+        entry = FakeConfigEntry(
             entry_id="e1",
             title="AC60",
             data={
@@ -97,7 +127,7 @@ class TestConfigMergingAndDefaults(unittest.TestCase):
 class TestLifecycleUnloadAndOptionsReload(unittest.IsolatedAsyncioTestCase):
     async def test_setup_registers_update_listener_and_unload_shuts_down_cleanly(self):
         hass = _make_hass()
-        entry = ConfigEntry(
+        entry = FakeConfigEntry(
             entry_id="entry_ac60",
             title="AC60",
             data={
@@ -141,7 +171,7 @@ class TestLifecycleUnloadAndOptionsReload(unittest.IsolatedAsyncioTestCase):
 
     async def test_options_flow_writes_options_only_without_double_reload(self):
         hass = _make_hass()
-        entry = ConfigEntry(
+        entry = FakeConfigEntry(
             entry_id="e1",
             title="AC60",
             data={
@@ -154,9 +184,10 @@ class TestLifecycleUnloadAndOptionsReload(unittest.IsolatedAsyncioTestCase):
                 CONF_MAX_RETRIES: 5,
             },
         )
+        hass.config_entries.async_get_known_entry = MagicMock(return_value=entry)
         flow = OptionsFlowHandler()
         flow.hass = hass
-        flow.config_entry = entry
+        flow.handler = entry.entry_id
 
         result = await flow.async_step_init(
             {
@@ -181,11 +212,9 @@ class TestLifecycleUnloadAndOptionsReload(unittest.IsolatedAsyncioTestCase):
 class TestBluettiConfigFlowPhase1(unittest.IsolatedAsyncioTestCase):
     async def test_bluetooth_discovery_uses_ha_provider_and_semaphore(self):
         hass = _make_hass()
-        flow = BluettiConfigFlow()
-        flow.hass = hass
-        flow.context = {}
+        flow = _make_flow(hass)
 
-        discovery = BluetoothServiceInfoBleak(
+        discovery = SimpleNamespace(
             address="D0:AA:3B:04:2A:06",
             name="Handsfree 12437000105117",
             manufacturer_data={BLUETTI_MANUFACTURER_ID: b"\x01"},
@@ -222,11 +251,9 @@ class TestBluettiConfigFlowPhase1(unittest.IsolatedAsyncioTestCase):
 
     async def test_bluetooth_recognition_failure_falls_back_to_manual(self):
         hass = _make_hass()
-        flow = BluettiConfigFlow()
-        flow.hass = hass
-        flow.context = {}
+        flow = _make_flow(hass)
 
-        discovery = BluetoothServiceInfoBleak(
+        discovery = SimpleNamespace(
             address="FB:61:4C:F6:81:39",
             name="EL102500000123",
             manufacturer_data={BLUETTI_MANUFACTURER_ID: b"\x01"},
@@ -258,11 +285,9 @@ class TestBluettiConfigFlowPhase1(unittest.IsolatedAsyncioTestCase):
 
     async def test_user_flow_shows_discovered_devices_and_manual_option(self):
         hass = _make_hass()
-        flow = BluettiConfigFlow()
-        flow.hass = hass
-        flow.context = {}
+        flow = _make_flow(hass)
 
-        info = BluetoothServiceInfoBleak(
+        info = SimpleNamespace(
             address="68:EE:8F:1E:99:5A",
             name="EL30V22633138476062",
             manufacturer_data={BLUETTI_MANUFACTURER_ID: b"\x00"},

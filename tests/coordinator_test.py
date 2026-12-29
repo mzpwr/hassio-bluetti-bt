@@ -9,13 +9,35 @@ import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
 
-def _ensure_ha_stubs() -> None:
-    """Install lightweight Home Assistant module stubs when HA is not installed."""
-    if "homeassistant" in sys.modules:
-        return
+def _install_bluetooth_stub() -> None:
+    """Install a lightweight homeassistant.components.bluetooth stub."""
+    import homeassistant.components as ha_components
 
+    sys.modules.pop("homeassistant.components.bluetooth", None)
+    bluetooth_mod = types.ModuleType("homeassistant.components.bluetooth")
+    bluetooth_mod.async_address_present = MagicMock(return_value=True)
+    bluetooth_mod.async_ble_device_from_address = MagicMock(return_value=None)
+    bluetooth_mod.async_discovered_service_info = MagicMock(return_value=[])
+
+    class BluetoothServiceInfoBleak:
+        def __init__(self, address: str, name: str = "", manufacturer_data=None):
+            self.address = address
+            self.name = name
+            self.manufacturer_data = manufacturer_data or {}
+
+    bluetooth_mod.BluetoothServiceInfoBleak = BluetoothServiceInfoBleak
+    sys.modules["homeassistant.components.bluetooth"] = bluetooth_mod
+    setattr(ha_components, "bluetooth", bluetooth_mod)
+
+
+def _ensure_ha_stubs() -> None:
+    """Install lightweight Home Assistant stubs when HA or optional Bluetooth deps are absent."""
     try:
         import homeassistant  # noqa: F401
+        try:
+            from homeassistant.components import bluetooth  # noqa: F401
+        except ImportError:
+            _install_bluetooth_stub()
         return
     except ImportError:
         pass
@@ -100,7 +122,11 @@ def _ensure_ha_stubs() -> None:
     class OptionsFlow:
         def __init__(self):
             self.hass = None
-            self.config_entry = None
+            self.handler = None
+
+        @property
+        def config_entry(self):
+            return self.hass.config_entries.async_get_known_entry(self.handler)
 
         def async_show_form(self, step_id, data_schema=None, errors=None):
             return {
@@ -229,6 +255,9 @@ def _make_hass():
     hass = MagicMock()
     hass.loop = asyncio.get_running_loop()
     hass.data = {}
+    hass.bus = MagicMock()
+    hass.config_entries = MagicMock()
+    hass.is_running = True
     return hass
 
 

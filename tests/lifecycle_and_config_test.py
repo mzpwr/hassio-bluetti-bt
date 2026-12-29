@@ -66,6 +66,12 @@ def _make_hass():
     hass.config_entries.async_unload_platforms = AsyncMock(return_value=True)
     hass.config_entries.async_reload = AsyncMock(return_value=True)
     hass.config_entries.async_update_entry = MagicMock()
+    try:
+        from homeassistant.helpers import frame
+
+        frame.async_setup(hass)
+    except ImportError:
+        pass
     return hass
 
 

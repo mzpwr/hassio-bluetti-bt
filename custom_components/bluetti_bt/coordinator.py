@@ -5,6 +5,7 @@ import asyncio
 from datetime import timedelta
 import logging
 from homeassistant.components import bluetooth
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from bluetti_bt_lib import (
@@ -29,6 +30,7 @@ class PollingCoordinator(DataUpdateCoordinator):
         config: FullDeviceConfig,
         lock: asyncio.Lock,
         ble_semaphore: asyncio.Semaphore | None = None,
+        config_entry: ConfigEntry | None = None,
     ):
         """Initialize coordinator."""
         self._base_interval = timedelta(seconds=config.polling_interval)
@@ -39,6 +41,7 @@ class PollingCoordinator(DataUpdateCoordinator):
             ),
             name="Bluetti polling coordinator",
             update_interval=self._base_interval,
+            config_entry=config_entry,
         )
 
         self.config = config

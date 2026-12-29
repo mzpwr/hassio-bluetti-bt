@@ -191,11 +191,19 @@ def _ensure_ha_stubs() -> None:
     update_coord_mod = types.ModuleType("homeassistant.helpers.update_coordinator")
 
     class DataUpdateCoordinator:
-        def __init__(self, hass, logger, name, update_interval=None):
+        def __init__(
+            self,
+            hass,
+            logger,
+            name,
+            update_interval=None,
+            config_entry=None,
+        ):
             self.hass = hass
             self.logger = logger
             self.name = name
             self.update_interval = update_interval
+            self.config_entry = config_entry
             self.last_update_success = True
             self.data = None
 
@@ -258,6 +266,12 @@ def _make_hass():
     hass.bus = MagicMock()
     hass.config_entries = MagicMock()
     hass.is_running = True
+    try:
+        from homeassistant.helpers import frame
+
+        frame.async_setup(hass)
+    except ImportError:
+        pass
     return hass
 
 

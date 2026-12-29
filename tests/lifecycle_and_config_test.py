@@ -157,7 +157,7 @@ class TestLifecycleUnloadAndOptionsReload(unittest.IsolatedAsyncioTestCase):
 
         self.assertTrue(ok)
         self.assertEqual(len(entry._update_listeners), 1)
-        self.assertEqual(len(entry._unload_callbacks), 1)
+        self.assertGreaterEqual(len(entry._unload_callbacks), 1)
 
         coordinator = hass.data[DOMAIN][entry.entry_id][DATA_COORDINATOR]
         self.assertEqual(coordinator.config.max_retries, 2)

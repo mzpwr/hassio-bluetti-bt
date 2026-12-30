@@ -15,7 +15,7 @@ from homeassistant.helpers.entity import DeviceInfo  # noqa: E402
 
 from bluetti_bt_lib import FieldName, NumberField, OneWaySwitchField  # noqa: E402
 from bluetti_bt_lib.base_devices import BluettiDevice  # noqa: E402
-from bluetti_bt_lib.enums import ChargingMode  # noqa: E402
+from bluetti_bt_lib.enums import ChargingMode, EL10SocMaxLevel  # noqa: E402
 from bluetti_bt_lib.fields import SelectField, SwitchField  # noqa: E402
 
 import custom_components.bluetti_bt as integration  # noqa: E402
@@ -274,3 +274,33 @@ class TestNumberButtonAndSingleStateWrite(unittest.IsolatedAsyncioTestCase):
         # Verify select option attribute and number float value
         self.assertEqual(entities[3]._attr_current_option, ChargingMode.SILENT.name)
         self.assertEqual(entities[4]._attr_native_value, 25.0)
+
+    async def test_el10_soc_max_select_percentage_captions_and_write(self):
+        hass = _make_hass()
+        coordinator = PollingCoordinator(hass, _make_config(use_encryption=True), asyncio.Lock())
+        coordinator.async_write_field = AsyncMock(return_value=True)
+        info = _make_device_info()
+
+        soc_field = SelectField(FieldName.BATTERY_SOC_RANGE_END, 2083, EL10SocMaxLevel)
+        mode_field = SelectField(FieldName.CTRL_CHARGING_MODE, 2020, ChargingMode)
+        dev = BluettiDevice([soc_field, mode_field])
+
+        soc_ent = BluettiSelect(dev, "FB:61:4C:F6:81:39", coordinator, info, soc_field)
+        mode_ent = BluettiSelect(dev, "FB:61:4C:F6:81:39", coordinator, info, mode_field)
+
+        self.assertEqual(soc_ent._attr_options, ["80%", "85%", "90%", "95%", "100%"])
+        self.assertEqual(
+            mode_ent._attr_options, ["STANDARD", "SILENT", "TURBO", "CUSTOM"]
+        )
+
+        coordinator.data = {FieldName.BATTERY_SOC_RANGE_END.value: EL10SocMaxLevel.PCT90}
+        soc_ent.async_write_ha_state = MagicMock()
+        soc_ent._handle_coordinator_update()
+        self.assertTrue(soc_ent.available)
+        self.assertEqual(soc_ent._attr_current_option, "90%")
+        soc_ent.async_write_ha_state.assert_called_once()
+
+        await soc_ent.async_select_option("95%")
+        coordinator.async_write_field.assert_awaited_once_with(
+            FieldName.BATTERY_SOC_RANGE_END.value, "PCT95"
+        )

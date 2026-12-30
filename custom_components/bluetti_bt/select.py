@@ -68,6 +68,17 @@ async def async_setup_entry(
     async_add_entities(selects_to_add)
 
 
+def _format_select_option(field_name: str, member_name: str) -> str:
+    """Format display caption for select options."""
+    if (
+        field_name == FieldName.BATTERY_SOC_RANGE_END.value
+        and member_name.startswith("PCT")
+        and member_name[3:].isdigit()
+    ):
+        return f"{member_name[3:]}%"
+    return member_name
+
+
 class BluettiSelect(CoordinatorEntity, SelectEntity):
     """Bluetti universal select."""
 
@@ -92,7 +103,13 @@ class BluettiSelect(CoordinatorEntity, SelectEntity):
         self._field = field
         self._response_key = field.name
         self._unavailable_counter = 5
-        self._attr_options = [e.name for e in field.e]
+        self._enum_name_to_option = {
+            e.name: _format_select_option(field.name, e.name) for e in field.e
+        }
+        self._option_to_enum_name = {
+            opt: enum_name for enum_name, opt in self._enum_name_to_option.items()
+        }
+        self._attr_options = [self._enum_name_to_option[e.name] for e in field.e]
 
         self._attr_has_entity_name = True
         self._attr_device_info = device_info
@@ -161,15 +178,17 @@ class BluettiSelect(CoordinatorEntity, SelectEntity):
             return
 
         self._set_available()
-        self._attr_current_option = response_data.name
+        self._attr_current_option = self._enum_name_to_option[response_data.name]
         self.async_write_ha_state()
 
     async def async_select_option(self, option: str):
         """Set the entity to value."""
+        raw_option = self._option_to_enum_name.get(option, option)
         self._logger.debug(
-            "Set %s on %s to %s",
+            "Set %s on %s to %s (%s)",
             self._response_key,
             mac_loggable(self._address),
             option,
+            raw_option,
         )
-        await self.coordinator.async_write_field(self._field.name, option)
+        await self.coordinator.async_write_field(self._field.name, raw_option)

@@ -421,16 +421,27 @@ class TestNumberButtonAndSingleStateWrite(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(pack_entities), 21)  # 7 pack fields x 3 slots
 
         for ent in pack_entities:
-            self.assertEqual(ent._attr_device_info.get("via_device"), (DOMAIN, addr))
+            dev_info_obj = ent._attr_device_info
+            via_device = (
+                dev_info_obj.get("via_device")
+                if isinstance(dev_info_obj, dict)
+                else dev_info_obj.via_device
+            )
+            model = (
+                dev_info_obj.get("model")
+                if isinstance(dev_info_obj, dict)
+                else dev_info_obj.model
+            )
+            self.assertEqual(via_device, (DOMAIN, addr))
             if ent._pack_num == 1:
                 self.assertTrue(ent._attr_entity_registry_enabled_default)
-                self.assertEqual(ent._attr_device_info.get("model"), "AC60")
+                self.assertEqual(model, "AC60")
             elif ent._pack_num == 2:
                 self.assertTrue(ent._attr_entity_registry_enabled_default)
-                self.assertEqual(ent._attr_device_info.get("model"), "B80P")
+                self.assertEqual(model, "B80P")
             elif ent._pack_num == 3:
                 self.assertFalse(ent._attr_entity_registry_enabled_default)
-                self.assertIsNone(ent._attr_device_info.get("model"))
+                self.assertIsNone(model)
 
         # Verify pack 2 sensors parse cleanly
         p2_by_key = {e._response_key: e for e in pack_entities if e._pack_num == 2}

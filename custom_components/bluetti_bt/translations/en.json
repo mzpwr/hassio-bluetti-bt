@@ -416,6 +416,9 @@
       },
       "ctrl_working_mode": {
         "name": "Working Mode"
+      },
+      "soc_range_end": {
+        "name": "SOC High"
       }
     },
     "binary_sensor": {

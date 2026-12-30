@@ -127,6 +127,17 @@
       "ctrl_charging_mode": { "name": "Modo de carregamento" },
       "ctrl_eco_time_mode": { "name": "Temporizador ECO" },
       "ctrl_led_mode": { "name": "Modo do LED" }
+    },
+    "number": {
+      "soc_range_start": { "name": "SOC mínimo" },
+      "soc_range_end": { "name": "SOC máximo" },
+      "ctrl_eco_min_power_ac": { "name": "Potência mínima ECO CA" },
+      "ctrl_eco_min_power_dc": { "name": "Potência mínima ECO CC" },
+      "ctrl_grid_max_import_power": { "name": "Potência máxima importada da rede" },
+      "ctrl_grid_max_export_power": { "name": "Potência máxima exportada para a rede" }
+    },
+    "button": {
+      "ctrl_power_off": { "name": "Desligar" }
     }
   }
 }

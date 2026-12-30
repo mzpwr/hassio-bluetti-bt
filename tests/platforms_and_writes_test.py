@@ -1,0 +1,276 @@
+"""Unit tests for Phase 2 number/button platforms, fast shared writes, and single state writes."""
+
+import asyncio
+from decimal import Decimal
+import unittest
+from unittest.mock import AsyncMock, MagicMock, patch
+
+from tests.coordinator_test import _ensure_ha_stubs  # noqa: E402
+
+_ensure_ha_stubs()
+
+from homeassistant.const import EntityCategory, Platform  # noqa: E402
+from homeassistant.exceptions import ServiceValidationError  # noqa: E402
+from homeassistant.helpers.entity import DeviceInfo  # noqa: E402
+
+from bluetti_bt_lib import FieldName, NumberField, OneWaySwitchField  # noqa: E402
+from bluetti_bt_lib.base_devices import BluettiDevice  # noqa: E402
+from bluetti_bt_lib.enums import ChargingMode  # noqa: E402
+from bluetti_bt_lib.fields import SelectField, SwitchField  # noqa: E402
+
+import custom_components.bluetti_bt as integration  # noqa: E402
+from custom_components.bluetti_bt.binary_sensor import BluettiBinarySensor  # noqa: E402
+from custom_components.bluetti_bt.button import BluettiButton  # noqa: E402
+from custom_components.bluetti_bt.const import DOMAIN  # noqa: E402
+from custom_components.bluetti_bt.coordinator import (  # noqa: E402
+    POST_WRITE_REFRESH_DELAY,
+    PollingCoordinator,
+)
+from custom_components.bluetti_bt.number import BluettiNumber  # noqa: E402
+from custom_components.bluetti_bt.select import BluettiSelect  # noqa: E402
+from custom_components.bluetti_bt.sensor import BluettiSensor  # noqa: E402
+from custom_components.bluetti_bt.switch import BluettiSwitch  # noqa: E402
+from custom_components.bluetti_bt.types import (  # noqa: E402
+    FullDeviceConfig,
+    InitialDeviceConfig,
+    OptionalDeviceConfig,
+    get_category,
+)
+
+
+def _make_hass():
+    hass = MagicMock()
+    hass.loop = asyncio.get_running_loop()
+    hass.data = {}
+    hass.bus = MagicMock()
+    hass.config_entries = MagicMock()
+    hass.is_running = True
+    try:
+        from homeassistant.helpers import frame
+
+        frame.async_setup(hass)
+    except ImportError:
+        pass
+    return hass
+
+
+def _make_config(use_encryption: bool = False) -> FullDeviceConfig:
+    return FullDeviceConfig(
+        InitialDeviceConfig("E4:CD:51:40:7C:D5", "AC60", "AC60", use_encryption),
+        OptionalDeviceConfig(20, 45, 3),
+    )
+
+
+def _make_device_info() -> DeviceInfo:
+    return DeviceInfo(
+        identifiers={(DOMAIN, "E4:CD:51:40:7C:D5")},
+        name="AC60",
+        manufacturer="Bluetti",
+        model="AC60",
+    )
+
+
+class TestPlatformsRegistered(unittest.TestCase):
+    def test_platforms_include_number_and_button(self):
+        self.assertIn(Platform.NUMBER, integration.PLATFORMS)
+        self.assertIn(Platform.BUTTON, integration.PLATFORMS)
+        self.assertEqual(len(integration.PLATFORMS), 6)
+
+    def test_field_categories_updated(self):
+        self.assertEqual(get_category(FieldName.WIFI_NAME), EntityCategory.DIAGNOSTIC)
+        self.assertEqual(
+            get_category(FieldName.BATTERY_SOC_RANGE_START), EntityCategory.CONFIG
+        )
+        self.assertEqual(
+            get_category(FieldName.BATTERY_SOC_RANGE_END), EntityCategory.CONFIG
+        )
+        self.assertEqual(get_category(FieldName.CTRL_POWER_OFF), EntityCategory.CONFIG)
+        self.assertEqual(
+            get_category(FieldName.CTRL_GRID_STABILIZING), EntityCategory.CONFIG
+        )
+        self.assertEqual(
+            get_category(FieldName.CTRL_WORKING_MODE), EntityCategory.CONFIG
+        )
+
+
+class TestCoordinatorFastSharedWrites(unittest.IsolatedAsyncioTestCase):
+    async def test_async_write_field_reuses_connection_sleeps_1_5s_and_disconnects(self):
+        hass = _make_hass()
+        sem = asyncio.Semaphore(1)
+        coordinator = PollingCoordinator(hass, _make_config(), asyncio.Lock(), sem)
+        coordinator._connection._client = MagicMock(is_connected=True)
+        coordinator._connection.disconnect = AsyncMock()
+        coordinator.async_request_refresh = AsyncMock()
+
+        mock_writer = MagicMock()
+        mock_writer.write = AsyncMock(return_value=True)
+
+        with patch(
+            "custom_components.bluetti_bt.coordinator.DeviceWriter",
+            return_value=mock_writer,
+        ) as mock_cls, patch(
+            "custom_components.bluetti_bt.coordinator.asyncio.sleep",
+            new=AsyncMock(),
+        ) as mock_sleep:
+            ok = await coordinator.async_write_field(FieldName.CTRL_AC.value, True)
+
+        self.assertTrue(ok)
+        self.assertIs(mock_cls.call_args.kwargs["connection"], coordinator._connection)
+        mock_writer.write.assert_awaited_once_with(FieldName.CTRL_AC.value, True)
+        coordinator._connection.disconnect.assert_awaited_once()
+        mock_sleep.assert_awaited_once_with(POST_WRITE_REFRESH_DELAY)
+        self.assertEqual(POST_WRITE_REFRESH_DELAY, 1.5)
+        coordinator.async_request_refresh.assert_awaited_once()
+
+    async def test_async_write_field_skips_refresh_when_requested(self):
+        hass = _make_hass()
+        coordinator = PollingCoordinator(hass, _make_config(), asyncio.Lock())
+        coordinator._connection.disconnect = AsyncMock()
+        coordinator.async_request_refresh = AsyncMock()
+
+        mock_writer = MagicMock()
+        mock_writer.write = AsyncMock(return_value=True)
+
+        with patch(
+            "custom_components.bluetti_bt.coordinator.DeviceWriter",
+            return_value=mock_writer,
+        ), patch(
+            "custom_components.bluetti_bt.coordinator.asyncio.sleep",
+            new=AsyncMock(),
+        ) as mock_sleep:
+            ok = await coordinator.async_write_field(
+                FieldName.CTRL_POWER_OFF.value, True, refresh_after=False
+            )
+
+        self.assertTrue(ok)
+        mock_sleep.assert_not_awaited()
+        coordinator.async_request_refresh.assert_not_awaited()
+
+    async def test_async_write_field_returns_false_on_rejected_write_or_timeout(self):
+        hass = _make_hass()
+        coordinator = PollingCoordinator(hass, _make_config(), asyncio.Lock())
+        coordinator._connection._client = MagicMock(is_connected=True)
+        coordinator._connection.disconnect = AsyncMock()
+        coordinator.async_request_refresh = AsyncMock()
+
+        mock_writer = MagicMock()
+        mock_writer.write = AsyncMock(return_value=False)
+        with patch(
+            "custom_components.bluetti_bt.coordinator.DeviceWriter",
+            return_value=mock_writer,
+        ):
+            self.assertFalse(
+                await coordinator.async_write_field(FieldName.CTRL_AC.value, True)
+            )
+        coordinator.async_request_refresh.assert_not_awaited()
+
+        mock_writer.write = AsyncMock(side_effect=TimeoutError())
+        with patch(
+            "custom_components.bluetti_bt.coordinator.DeviceWriter",
+            return_value=mock_writer,
+        ):
+            self.assertFalse(
+                await coordinator.async_write_field(FieldName.CTRL_AC.value, True)
+            )
+        coordinator.async_request_refresh.assert_not_awaited()
+
+
+class TestNumberButtonAndSingleStateWrite(unittest.IsolatedAsyncioTestCase):
+    async def test_number_bounds_soc_validation_and_write(self):
+        hass = _make_hass()
+        coordinator = PollingCoordinator(hass, _make_config(), asyncio.Lock())
+        coordinator.async_write_field = AsyncMock(return_value=True)
+        coordinator.data = {
+            FieldName.BATTERY_SOC_RANGE_START.value: 20,
+            FieldName.BATTERY_SOC_RANGE_END.value: 80,
+        }
+
+        start_field = NumberField(FieldName.BATTERY_SOC_RANGE_START, 2022, min=5, max=100)
+        end_field = NumberField(FieldName.BATTERY_SOC_RANGE_END, 2023, min=5, max=100)
+        dev = BluettiDevice([start_field, end_field])
+        info = _make_device_info()
+
+        start_ent = BluettiNumber(dev, "E4:CD:51:40:7C:D5", coordinator, info, start_field)
+        end_ent = BluettiNumber(dev, "E4:CD:51:40:7C:D5", coordinator, info, end_field)
+
+        self.assertEqual(start_ent._attr_native_min_value, 5.0)
+        self.assertEqual(start_ent._attr_native_max_value, 100.0)
+        self.assertEqual(start_ent._attr_native_unit_of_measurement, "%")
+        self.assertEqual(start_ent._attr_entity_category, EntityCategory.CONFIG)
+
+        # Invalid: start >= end
+        with self.assertRaises(ServiceValidationError):
+            await start_ent.async_set_native_value(80.0)
+        # Invalid: end <= start
+        with self.assertRaises(ServiceValidationError):
+            await end_ent.async_set_native_value(20.0)
+        coordinator.async_write_field.assert_not_awaited()
+
+        # Valid write
+        await start_ent.async_set_native_value(30.4)
+        coordinator.async_write_field.assert_awaited_once_with(
+            FieldName.BATTERY_SOC_RANGE_START.value, 30
+        )
+
+    async def test_button_availability_and_press_without_refresh(self):
+        hass = _make_hass()
+        coordinator = PollingCoordinator(hass, _make_config(), asyncio.Lock())
+        coordinator.async_write_field = AsyncMock(return_value=True)
+        coordinator.data = {"total_battery_percent": 90}
+
+        field = OneWaySwitchField(FieldName.CTRL_POWER_OFF, 2013)
+        dev = BluettiDevice([field])
+        ent = BluettiButton(
+            dev, "E4:CD:51:40:7C:D5", coordinator, _make_device_info(), field
+        )
+        ent.async_write_ha_state = MagicMock()
+
+        self.assertEqual(ent._attr_entity_category, EntityCategory.CONFIG)
+        ent._handle_coordinator_update()
+        self.assertTrue(ent.available)
+        ent.async_write_ha_state.assert_called_once()
+
+        await ent.async_press()
+        coordinator.async_write_field.assert_awaited_once_with(
+            FieldName.CTRL_POWER_OFF.value, True, refresh_after=False
+        )
+
+    async def test_single_async_write_ha_state_per_poll_across_all_platforms(self):
+        hass = _make_hass()
+        coordinator = PollingCoordinator(hass, _make_config(), asyncio.Lock())
+        info = _make_device_info()
+
+        sw_field = SwitchField(FieldName.CTRL_AC, 2011)
+        sel_field = SelectField(FieldName.CTRL_CHARGING_MODE, 2020, ChargingMode)
+        num_field = NumberField(FieldName.BATTERY_SOC_RANGE_START, 2022, min=5, max=100)
+        dev = BluettiDevice([sw_field, sel_field, num_field])
+
+        coordinator.data = {
+            FieldName.AC_OUTPUT_POWER.value: Decimal("42"),
+            FieldName.AC_OUTPUT_ON.value: True,
+            FieldName.CTRL_AC.value: True,
+            FieldName.CTRL_CHARGING_MODE.value: ChargingMode.SILENT,
+            FieldName.BATTERY_SOC_RANGE_START.value: 25,
+        }
+
+        entities = [
+            BluettiSensor(coordinator, info, 142, FieldName.AC_OUTPUT_POWER.value),
+            BluettiBinarySensor(coordinator, info, 2011, FieldName.AC_OUTPUT_ON.value),
+            BluettiSwitch(dev, "E4:CD:51:40:7C:D5", coordinator, info, sw_field),
+            BluettiSelect(dev, "E4:CD:51:40:7C:D5", coordinator, info, sel_field),
+            BluettiNumber(dev, "E4:CD:51:40:7C:D5", coordinator, info, num_field),
+        ]
+
+        for ent in entities:
+            ent.async_write_ha_state = MagicMock()
+            ent._handle_coordinator_update()
+            self.assertTrue(ent.available, f"{type(ent).__name__} should be available")
+            self.assertEqual(
+                ent.async_write_ha_state.call_count,
+                1,
+                f"{type(ent).__name__} wrote HA state {ent.async_write_ha_state.call_count} times",
+            )
+
+        # Verify select option attribute and number float value
+        self.assertEqual(entities[3]._attr_current_option, ChargingMode.SILENT.name)
+        self.assertEqual(entities[4]._attr_native_value, 25.0)

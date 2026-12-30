@@ -58,12 +58,15 @@ def _ensure_ha_stubs() -> None:
     bluetooth_mod.BluetoothServiceInfoBleak = BluetoothServiceInfoBleak
     components.bluetooth = bluetooth_mod
 
-    for plat in ("sensor", "binary_sensor", "switch", "select"):
+    for plat in ("sensor", "binary_sensor", "switch", "select", "number", "button"):
         mod = types.ModuleType(f"homeassistant.components.{plat}")
         setattr(mod, "SensorEntity", type("SensorEntity", (), {}))
         setattr(mod, "BinarySensorEntity", type("BinarySensorEntity", (), {}))
         setattr(mod, "SwitchEntity", type("SwitchEntity", (), {}))
         setattr(mod, "SelectEntity", type("SelectEntity", (), {}))
+        setattr(mod, "NumberEntity", type("NumberEntity", (), {}))
+        setattr(mod, "ButtonEntity", type("ButtonEntity", (), {}))
+        setattr(mod, "NumberMode", MagicMock())
         setattr(mod, "SensorDeviceClass", MagicMock())
         setattr(mod, "SensorStateClass", MagicMock())
         sys.modules[f"homeassistant.components.{plat}"] = mod
@@ -154,6 +157,8 @@ def _ensure_ha_stubs() -> None:
         SENSOR = "sensor"
         SWITCH = "switch"
         SELECT = "select"
+        NUMBER = "number"
+        BUTTON = "button"
 
     class EntityCategory:
         CONFIG = "config"
@@ -174,7 +179,15 @@ def _ensure_ha_stubs() -> None:
     class ConfigEntryNotReady(Exception):
         pass
 
+    class HomeAssistantError(Exception):
+        pass
+
+    class ServiceValidationError(HomeAssistantError):
+        pass
+
     exceptions_mod.ConfigEntryNotReady = ConfigEntryNotReady
+    exceptions_mod.HomeAssistantError = HomeAssistantError
+    exceptions_mod.ServiceValidationError = ServiceValidationError
 
     helpers_mod = types.ModuleType("homeassistant.helpers")
     entity_mod = types.ModuleType("homeassistant.helpers.entity")

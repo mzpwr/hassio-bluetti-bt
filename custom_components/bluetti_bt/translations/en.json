@@ -470,6 +470,31 @@
       "ctrl_working_mode": {
         "name": "Working Mode"
       }
+    },
+    "number": {
+      "soc_range_start": {
+        "name": "SOC low"
+      },
+      "soc_range_end": {
+        "name": "SOC high"
+      },
+      "ctrl_eco_min_power_ac": {
+        "name": "Eco Minimum Power AC"
+      },
+      "ctrl_eco_min_power_dc": {
+        "name": "Eco Minimum Power DC"
+      },
+      "ctrl_grid_max_import_power": {
+        "name": "Grid Max Import Power"
+      },
+      "ctrl_grid_max_export_power": {
+        "name": "Grid Max Export Power"
+      }
+    },
+    "button": {
+      "ctrl_power_off": {
+        "name": "Power Off"
+      }
     }
   }
 }

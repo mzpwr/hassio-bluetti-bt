@@ -9,9 +9,13 @@ DIAGNOSTICS = [
     FieldName.VER_DSP,
     FieldName.VER_BMS,
     FieldName.PACK_CELL_VOLTAGES,
+    FieldName.WIFI_NAME,
 ]
 
 CONFIGS = [
+    FieldName.BATTERY_SOC_RANGE_END,
+    FieldName.BATTERY_SOC_RANGE_START,
+    FieldName.CTRL_CHARGE_FROM_GRID,
     FieldName.CTRL_CHARGING_MODE,
     FieldName.CTRL_DISPLAY_TIMEOUT,
     FieldName.CTRL_ECO,
@@ -22,9 +26,12 @@ CONFIGS = [
     FieldName.CTRL_ECO_TIME_MODE,
     FieldName.CTRL_ECO_TIME_MODE_AC,
     FieldName.CTRL_ECO_TIME_MODE_DC,
+    FieldName.CTRL_GRID_STABILIZING,
     FieldName.CTRL_POWER_LIFTING,
+    FieldName.CTRL_POWER_OFF,
     FieldName.CTRL_SPLIT_PHASE,
     FieldName.CTRL_UPS_MODE,
+    FieldName.CTRL_WORKING_MODE,
 ]
 
 

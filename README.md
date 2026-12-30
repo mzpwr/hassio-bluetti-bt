@@ -25,7 +25,9 @@ See [bluetti-bt-lib](https://github.com/Patrick762/bluetti-bt-lib?tab=readme-ov-
 
 ### Fork Enhancements (`mzpwr/hassio-bluetti-bt`)
 
-This fork tracks [`mzpwr/bluetti-bt-lib`](https://github.com/mzpwr/bluetti-bt-lib) (currently pinned to `5efaf03` / Wave 6a `EL10` SOC Max Level — see the [library docs & roadmap](https://github.com/mzpwr/bluetti-bt-lib/blob/main/docs/README.md)) and adds:
+This fork tracks [`mzpwr/bluetti-bt-lib`](https://github.com/mzpwr/bluetti-bt-lib) (currently pinned to `dad19b5` / Wave 6b `EL30V2` upgrade — see the [library docs & roadmap](https://github.com/mzpwr/bluetti-bt-lib/blob/main/docs/README.md)) and adds:
+- **Wave 6b — `EL30V2` Profile Upgrade (`v0.2.8`)**:
+  - Pins `mzpwr/bluetti-bt-lib@dad19b5` (PR #14: upgrades `EL30V2` from `16 → 29` device fields with live-verified `NumberField` SOC Low/High sliders on `2022`/`2023`, `SelectField(DisplayMode)` on `2067`, `AC_OUTPUT_VOLTAGE` switched from grid-mirroring `1511` to `1431`, `TIME_REMAINING` `1 / Decimal(60)` fix, `POWER_GENERATION`, PV/AC telemetry, `BATTERY_SOH`, `VER_BMS`, and `WIFI_NAME`).
 - **Wave 6a — `EL10` Upper SOC Charge Limit (`v0.2.6`–`v0.2.7`)**:
   - Pins `mzpwr/bluetti-bt-lib@5efaf03` (PR #13: adds `EL10SocMaxLevel` `SelectField` on register `2083` with presets `PCT80`/`PCT85`/`PCT90`/`PCT95`/`PCT100`, removes unused `2022`/`2023` registers from `EL10`, and supports enum instances in `build_write_command()`).
   - Formats `select.soc_range_end` captions as `80%`, `85%`, `90%`, `95%`, `100%` (`v0.2.7`) while mapping back to enum keys on write and preserving all other select options unchanged.

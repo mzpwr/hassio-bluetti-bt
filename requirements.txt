@@ -1,2 +1,2 @@
 homeassistant
-bluetti-bt-lib @ https://github.com/mzpwr/bluetti-bt-lib/archive/5efaf039c655e46df28f145351720fab239ebc22.zip
+bluetti-bt-lib @ https://github.com/mzpwr/bluetti-bt-lib/archive/dad19b52da6da35953e2bae254708b371e5f3a74.zip

@@ -25,7 +25,10 @@ See [bluetti-bt-lib](https://github.com/Patrick762/bluetti-bt-lib?tab=readme-ov-
 
 ### Fork Enhancements (`mzpwr/hassio-bluetti-bt`)
 
-This fork tracks [`mzpwr/bluetti-bt-lib`](https://github.com/mzpwr/bluetti-bt-lib) (currently pinned to `dad19b5` / Wave 6b `EL30V2` upgrade — see the [library docs & roadmap](https://github.com/mzpwr/bluetti-bt-lib/blob/main/docs/README.md)) and adds:
+This fork tracks [`mzpwr/bluetti-bt-lib`](https://github.com/mzpwr/bluetti-bt-lib) (currently pinned to `25102e2` / Wave 6c `AC180P` upgrade — see the [library docs & roadmap](https://github.com/mzpwr/bluetti-bt-lib/blob/main/docs/README.md)) and adds:
+- **Wave 6c — `AC180P` Profile Upgrade (`v0.2.9`)**:
+  - Pins `mzpwr/bluetti-bt-lib@25102e2` (PR #15: upgrades `AC180P` from `25 → 30` device fields with `VER_ARM`/`VER_DSP`, writable `NumberField` ECO min-power sliders `5–10 W` / `15–30 W`, `CTRL_DISPLAY_TIMEOUT` `SelectField(DisplayMode)` on `2067`, `CTRL_GRID_STABILIZING` on `2225`, and `CTRL_SYSTEM_SWITCH_RECOVERY` on `2226`).
+  - Adds `ctrl_system_switch_recovery` to `FieldCategory.py` (`CONFIG`) and `en.json`/`de.json`/`pt-BR.json` translations (plus `ctrl_grid_stabilizing` in `pt-BR.json`).
 - **Wave 6b — `EL30V2` Profile Upgrade (`v0.2.8`)**:
   - Pins `mzpwr/bluetti-bt-lib@dad19b5` (PR #14: upgrades `EL30V2` from `16 → 29` device fields with live-verified `NumberField` SOC Low/High sliders on `2022`/`2023`, `SelectField(DisplayMode)` on `2067`, `AC_OUTPUT_VOLTAGE` switched from grid-mirroring `1511` to `1431`, `TIME_REMAINING` `1 / Decimal(60)` fix, `POWER_GENERATION`, PV/AC telemetry, `BATTERY_SOH`, `VER_BMS`, and `WIFI_NAME`).
 - **Wave 6a — `EL10` Upper SOC Charge Limit (`v0.2.6`–`v0.2.7`)**:

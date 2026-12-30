@@ -30,6 +30,7 @@ CONFIGS = [
     FieldName.CTRL_POWER_LIFTING,
     FieldName.CTRL_POWER_OFF,
     FieldName.CTRL_SPLIT_PHASE,
+    FieldName.CTRL_SYSTEM_SWITCH_RECOVERY,
     FieldName.CTRL_UPS_MODE,
     FieldName.CTRL_WORKING_MODE,
 ]

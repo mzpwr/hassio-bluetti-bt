@@ -385,6 +385,9 @@
       "ctrl_grid_stabilizing": {
         "name": "Grid Stabilizing"
       },
+      "ctrl_system_switch_recovery": {
+        "name": "System Switch Recovery"
+      },
       "ctrl_time_of_use": {
         "name": "Time of Use"
       },
@@ -466,6 +469,9 @@
       },
       "ctrl_grid_stabilizing": {
         "name": "Grid Stabilizing"
+      },
+      "ctrl_system_switch_recovery": {
+        "name": "System Switch Recovery"
       },
       "ctrl_time_of_use": {
         "name": "Time of Use"

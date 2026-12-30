@@ -112,7 +112,20 @@
       "sm_p2_voltage": { "name": "Tensão do medidor inteligente Fase 2" },
       "sm_p3_current": { "name": "Corrente do medidor inteligente Fase 3" },
       "sm_p3_power": { "name": "Potência do medidor inteligente Fase 3" },
-      "sm_p3_voltage": { "name": "Tensão do medidor inteligente Fase 3" }
+      "sm_p3_voltage": { "name": "Tensão do medidor inteligente Fase 3" },
+
+      "battery_soh": { "name": "Saúde da bateria (SOH)" },
+      "battery_temperature": { "name": "Temperatura da bateria" },
+      "version_arm": { "name": "Versão ARM" },
+      "version_bms": { "name": "Versão BMS" },
+      "version_dsp": { "name": "Versão DSP" },
+      "pack_voltage": { "name": "Tensão" },
+      "pack_battery_soc": { "name": "SOC" },
+      "pack_battery_soh": { "name": "SOH" },
+      "pack_battery_temperature": { "name": "Temperatura" },
+      "pack_sn": { "name": "Número de série" },
+      "pack_type": { "name": "Tipo" },
+      "pack_version_bms": { "name": "Versão BMS" }
     },
     "switch": {
       "ctrl_ac": { "name": "Saída CA" },
@@ -129,6 +142,7 @@
       "ctrl_charging_mode": { "name": "Modo de carregamento" },
       "ctrl_dc5521_voltage": { "name": "Tensão DC5521" },
       "ctrl_dc_input_source": { "name": "Fonte de entrada CC" },
+      "ctrl_display_timeout": { "name": "Tempo limite do ecrã" },
       "ctrl_eco_time_mode": { "name": "Temporizador ECO" },
       "ctrl_led_mode": { "name": "Modo do LED" },
       "soc_range_end": { "name": "SOC máximo" }

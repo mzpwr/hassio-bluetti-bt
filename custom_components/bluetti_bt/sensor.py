@@ -90,6 +90,8 @@ async def async_setup_entry(
             )
 
     # Pack fields
+    main_name = device_info.name
+    coord_data = coordinator.data if isinstance(coordinator.data, dict) else None
     for field in bluetti_device.pack_fields:
         field_name = FieldName(field.name)
 
@@ -102,11 +104,25 @@ async def async_setup_entry(
         category = get_category(field_name)
 
         for num in range(1, bluetti_device.max_packs + 1):
-            main_name = dev_info(entry).name
-            device_info = DeviceInfo(
+            pack_prefix = f"pack_{num}_"
+            pack_has_data = not coord_data or any(
+                k.startswith(pack_prefix) for k in coord_data
+            )
+            pack_model = (
+                coord_data.get(f"{pack_prefix}{FieldName.PACK_TYPE.value}")
+                if coord_data
+                else None
+            )
+            pack_device_info = DeviceInfo(
                 identifiers={(DOMAIN, f"{config.address}_pack_{num}")},
                 name=f"{main_name} Battery Pack {num}",
                 manufacturer=MANUFACTURER,
+                via_device=(DOMAIN, config.address),
+                **(
+                    {"model": pack_model}
+                    if isinstance(pack_model, str) and pack_model
+                    else {}
+                ),
             )
 
             if field_name == FieldName.PACK_CELL_VOLTAGES:
@@ -115,7 +131,7 @@ async def async_setup_entry(
                     sensors_to_add.append(
                         BluettiSensor(
                             coordinator,
-                            device_info,
+                            pack_device_info,
                             field.address,
                             field.name,
                             unit_of_measurement=unit,
@@ -124,6 +140,7 @@ async def async_setup_entry(
                             category=category,
                             pack_num=num,
                             cell_num=cell_num,
+                            enabled_default=pack_has_data,
                             logger=logger,
                         )
                     )
@@ -133,7 +150,7 @@ async def async_setup_entry(
                 sensors_to_add.append(
                     BluettiSensor(
                         coordinator,
-                        device_info,
+                        pack_device_info,
                         field.address,
                         field.name,
                         unit_of_measurement=unit,
@@ -141,6 +158,7 @@ async def async_setup_entry(
                         state_class=state_class,
                         category=category,
                         pack_num=num,
+                        enabled_default=pack_has_data,
                         logger=logger,
                     )
                 )
@@ -148,11 +166,12 @@ async def async_setup_entry(
                 sensors_to_add.append(
                     BluettiSensor(
                         coordinator,
-                        device_info,
+                        pack_device_info,
                         field.address,
                         field.name,
                         category=category,
                         pack_num=num,
+                        enabled_default=pack_has_data,
                         logger=logger,
                     )
                 )
@@ -176,6 +195,7 @@ class BluettiSensor(CoordinatorEntity, SensorEntity):
         options: list[str] | None = None,
         pack_num: int | None = None,
         cell_num: int | None = None,
+        enabled_default: bool = True,
         logger: logging.Logger = logging.getLogger(),
     ):
         """Init sensor entity."""
@@ -207,6 +227,7 @@ class BluettiSensor(CoordinatorEntity, SensorEntity):
             self._attr_translation_placeholders = {"cell_num": cell_num}
 
         self._attr_available = False
+        self._attr_entity_registry_enabled_default = enabled_default
         self._attr_unique_id = get_unique_id(e_name)
         self._attr_native_unit_of_measurement = unit_of_measurement
         self._attr_device_class = device_class

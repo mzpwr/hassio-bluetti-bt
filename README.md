@@ -25,7 +25,12 @@ See [bluetti-bt-lib](https://github.com/Patrick762/bluetti-bt-lib?tab=readme-ov-
 
 ### Fork Enhancements (`mzpwr/hassio-bluetti-bt`)
 
-This fork tracks [`mzpwr/bluetti-bt-lib`](https://github.com/mzpwr/bluetti-bt-lib) (currently pinned to `3dfc45b` / Wave 6d `EL10` upgrade — see the [library docs & roadmap](https://github.com/mzpwr/bluetti-bt-lib/blob/main/docs/README.md)) and adds:
+This fork tracks [`mzpwr/bluetti-bt-lib`](https://github.com/mzpwr/bluetti-bt-lib) (currently pinned to `94fcf0c` / Wave 6e `AC60`/`AC60P` + `B80P` expansion packs — see the [library docs & roadmap](https://github.com/mzpwr/bluetti-bt-lib/blob/main/docs/README.md)) and adds:
+- **Wave 6e — `AC60`/`AC60P` + `B80P` Expansion Packs (`v0.2.11`)**:
+  - Pins `mzpwr/bluetti-bt-lib@94fcf0c` (PR #18: first live-verified IoT V2 expansion-pack selector on register `7000`, 0-indexed slots `0..2`, `0.25 s` settle, empty-slot skipping, Pack 1 `VER_BMS` sync; adds `VER_ARM`/`VER_DSP`, `AC60LedMode` on `2007`, writable `NumberField` ECO min-power sliders `5–10 W` / `10–30 W`, `CTRL_DISPLAY_TIMEOUT` on `2067`, `CTRL_GRID_STABILIZING` on `2225`, and per-pack `PACK_TYPE`, `PACK_SN`, `PACK_VOLTAGE`, `PACK_BATTERY_SOC`, `BATTERY_SOH`, `BATTERY_TEMPERATURE`, `VER_BMS`).
+  - Nests battery pack sub-devices under the parent station via `via_device=(DOMAIN, config.address)` and includes the pack model name (`AC60`/`B80P`) when populated.
+  - Disables empty expansion pack slot entities by default (`entity_registry_enabled_default=False`) so unused slots don't clutter Home Assistant with `unavailable` sensors.
+  - Adds `pack_type` & `pack_sn` to `FieldCategory.py` (`DIAGNOSTIC`), pack translations in `en.json`/`de.json`/`pt-BR.json`, and updates CI (`test.yml`) to install `bluetti-bt-lib` directly from `manifest.json` (plus `push` + `pull_request` triggers and synced `requirements.txt`).
 - **Wave 6d — `EL10` Profile Upgrade (`v0.2.10`)**:
   - Pins `mzpwr/bluetti-bt-lib@3dfc45b` (PR #16: upgrades `EL10` to `36` total fields with `VER_ARM`/`VER_DSP`, writable `NumberField` ECO min-power sliders `5–10 W` / `15–30 W`, `CTRL_DC5521_VOLTAGE` on `2085`, `CTRL_GRID_STABILIZING` on `2225`, `CTRL_SYSTEM_SWITCH_RECOVERY` on `2226`, and `CTRL_DC_INPUT_SOURCE` on `2269`; grid thresholds `2258..2265` remain documented-only and unpolled).
   - Formats `select.ctrl_dc5521_voltage` captions as `13.5V` / `12.5V` (mapping back to `V13_5` / `V12_5` on write).

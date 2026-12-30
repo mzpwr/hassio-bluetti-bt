@@ -16,6 +16,7 @@ from homeassistant.helpers.entity import DeviceInfo  # noqa: E402
 from bluetti_bt_lib import FieldName, NumberField, OneWaySwitchField  # noqa: E402
 from bluetti_bt_lib.base_devices import BluettiDevice  # noqa: E402
 from bluetti_bt_lib.enums import (  # noqa: E402
+    AC60LedMode,
     ChargingMode,
     EL10Dc5521Voltage,
     EL10DcInputSource,
@@ -33,6 +34,7 @@ from custom_components.bluetti_bt.coordinator import (  # noqa: E402
 )
 from custom_components.bluetti_bt.number import BluettiNumber  # noqa: E402
 from custom_components.bluetti_bt.select import BluettiSelect  # noqa: E402
+from custom_components.bluetti_bt import sensor as sensor_platform  # noqa: E402
 from custom_components.bluetti_bt.sensor import BluettiSensor  # noqa: E402
 from custom_components.bluetti_bt.switch import BluettiSwitch  # noqa: E402
 from custom_components.bluetti_bt.types import (  # noqa: E402
@@ -347,3 +349,105 @@ class TestNumberButtonAndSingleStateWrite(unittest.IsolatedAsyncioTestCase):
         coordinator.async_write_field.assert_awaited_once_with(
             FieldName.CTRL_DC5521_VOLTAGE.value, "V13_5"
         )
+
+    async def test_ac60_led_mode_select_and_write(self):
+        hass = _make_hass()
+        coordinator = PollingCoordinator(hass, _make_config(), asyncio.Lock())
+        coordinator.async_write_field = AsyncMock(return_value=True)
+        info = _make_device_info()
+
+        led_field = SelectField(FieldName.CTRL_LED_MODE, 2007, AC60LedMode)
+        dev = BluettiDevice([led_field])
+        led_ent = BluettiSelect(
+            dev, "AA:BB:CC:DD:EE:02", coordinator, info, led_field
+        )
+
+        self.assertEqual(led_ent._attr_options, ["OFF", "MEDIUM", "HIGH", "SOS"])
+        coordinator.data = {FieldName.CTRL_LED_MODE.value: AC60LedMode.OFF}
+        led_ent.async_write_ha_state = MagicMock()
+        led_ent._handle_coordinator_update()
+        self.assertTrue(led_ent.available)
+        self.assertEqual(led_ent._attr_current_option, "OFF")
+        led_ent.async_write_ha_state.assert_called_once()
+
+        await led_ent.async_select_option("MEDIUM")
+        coordinator.async_write_field.assert_awaited_once_with(
+            FieldName.CTRL_LED_MODE.value, "MEDIUM"
+        )
+
+    async def test_ac60_pack_sensors_via_device_and_empty_slot_default(self):
+        hass = _make_hass()
+        addr = "AA:BB:CC:DD:EE:03"
+        entry = MagicMock()
+        entry.entry_id = "entry_ac60_test"
+        entry.title = "AC60 Test"
+        entry.data = {
+            "address": addr,
+            "name": "AC60",
+            "type": "AC60",
+            "use_encryption": False,
+        }
+        entry.options = {
+            "polling_interval": 20,
+            "polling_timeout": 45,
+            "max_retries": 3,
+        }
+
+        cfg = FullDeviceConfig.from_entry(entry)
+        coordinator = PollingCoordinator(hass, cfg, asyncio.Lock())
+        coordinator.data = {
+            FieldName.PACK_TYPE.value: "AC60",
+            f"pack_1_{FieldName.PACK_TYPE.value}": "AC60",
+            f"pack_1_{FieldName.PACK_SN.value}": 2300000000002,
+            f"pack_1_{FieldName.PACK_VOLTAGE.value}": Decimal("23.61"),
+            f"pack_1_{FieldName.PACK_BATTERY_SOC.value}": 100,
+            f"pack_1_{FieldName.BATTERY_SOH.value}": 84,
+            f"pack_1_{FieldName.BATTERY_TEMPERATURE.value}": Decimal("33"),
+            f"pack_1_{FieldName.VER_BMS.value}": Decimal("1030.07"),
+            f"pack_2_{FieldName.PACK_TYPE.value}": "B80P",
+            f"pack_2_{FieldName.PACK_SN.value}": 2300000000003,
+            f"pack_2_{FieldName.PACK_VOLTAGE.value}": Decimal("23.59"),
+            f"pack_2_{FieldName.PACK_BATTERY_SOC.value}": 100,
+            f"pack_2_{FieldName.BATTERY_SOH.value}": 94,
+            f"pack_2_{FieldName.BATTERY_TEMPERATURE.value}": Decimal("25"),
+            f"pack_2_{FieldName.VER_BMS.value}": Decimal("1044.03"),
+        }
+        hass.data[DOMAIN] = {entry.entry_id: {"coordinator": coordinator}}
+
+        added = []
+        await sensor_platform.async_setup_entry(hass, entry, added.extend)
+
+        pack_entities = [e for e in added if e._pack_num is not None]
+        self.assertEqual(len(pack_entities), 21)  # 7 pack fields x 3 slots
+
+        for ent in pack_entities:
+            self.assertEqual(ent._attr_device_info.get("via_device"), (DOMAIN, addr))
+            if ent._pack_num == 1:
+                self.assertTrue(ent._attr_entity_registry_enabled_default)
+                self.assertEqual(ent._attr_device_info.get("model"), "AC60")
+            elif ent._pack_num == 2:
+                self.assertTrue(ent._attr_entity_registry_enabled_default)
+                self.assertEqual(ent._attr_device_info.get("model"), "B80P")
+            elif ent._pack_num == 3:
+                self.assertFalse(ent._attr_entity_registry_enabled_default)
+                self.assertIsNone(ent._attr_device_info.get("model"))
+
+        # Verify pack 2 sensors parse cleanly
+        p2_by_key = {e._response_key: e for e in pack_entities if e._pack_num == 2}
+        for key, expected in [
+            (f"pack_2_{FieldName.PACK_TYPE.value}", "B80P"),
+            (f"pack_2_{FieldName.PACK_VOLTAGE.value}", Decimal("23.59")),
+            (f"pack_2_{FieldName.PACK_BATTERY_SOC.value}", 100),
+            (f"pack_2_{FieldName.BATTERY_SOH.value}", 94),
+            (f"pack_2_{FieldName.BATTERY_TEMPERATURE.value}", Decimal("25")),
+            (f"pack_2_{FieldName.VER_BMS.value}", Decimal("1044.03")),
+        ]:
+            ent = p2_by_key[key]
+            ent.async_write_ha_state = MagicMock()
+            ent._handle_coordinator_update()
+            self.assertTrue(ent.available)
+            self.assertEqual(ent._attr_native_value, expected)
+            ent.async_write_ha_state.assert_called_once()
+
+        self.assertEqual(get_category(FieldName.PACK_TYPE), EntityCategory.DIAGNOSTIC)
+        self.assertEqual(get_category(FieldName.PACK_SN), EntityCategory.DIAGNOSTIC)

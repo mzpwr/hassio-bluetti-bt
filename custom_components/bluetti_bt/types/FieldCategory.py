@@ -9,6 +9,8 @@ DIAGNOSTICS = [
     FieldName.VER_DSP,
     FieldName.VER_BMS,
     FieldName.PACK_CELL_VOLTAGES,
+    FieldName.PACK_SN,
+    FieldName.PACK_TYPE,
     FieldName.WIFI_NAME,
 ]
 

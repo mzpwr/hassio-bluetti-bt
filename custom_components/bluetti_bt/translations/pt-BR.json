@@ -119,9 +119,11 @@
       "ctrl_charging_mode": { "name": "Modo de carregamento" },
       "ctrl_dc": { "name": "Saída CC" },
       "ctrl_eco": { "name": "Modo ECO" },
+      "ctrl_grid_stabilizing": { "name": "Estabilização da rede" },
       "ctrl_led_mode": { "name": "Modo do LED" },
       "ctrl_power_lifting": { "name": "Power Lifting" },
-      "ctrl_power_off": { "name": "Desligar" }
+      "ctrl_power_off": { "name": "Desligar" },
+      "ctrl_system_switch_recovery": { "name": "Recuperação de interruptor do sistema" }
     },
     "select": {
       "ctrl_charging_mode": { "name": "Modo de carregamento" },

@@ -385,6 +385,9 @@
       "ctrl_grid_stabilizing": {
         "name": "Netzstabilisierung"
       },
+      "ctrl_system_switch_recovery": {
+        "name": "Systemschalter-Wiederherstellung"
+      },
       "ctrl_time_of_use": {
         "name": "Nutzungszeitmodus"
       },
@@ -466,6 +469,9 @@
       },
       "ctrl_grid_stabilizing": {
         "name": "Netzstabilisierung"
+      },
+      "ctrl_system_switch_recovery": {
+        "name": "Systemschalter-Wiederherstellung"
       },
       "ctrl_time_of_use": {
         "name": "Nutzungszeitmodus"

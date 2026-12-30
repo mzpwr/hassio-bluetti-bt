@@ -35,7 +35,7 @@
     "iot_class": "local_polling",
     "issue_tracker": "https://github.com/mzpwr/hassio-bluetti-bt/issues",
     "requirements": [
-        "bluetti-bt-lib @ https://github.com/mzpwr/bluetti-bt-lib/archive/dad19b52da6da35953e2bae254708b371e5f3a74.zip"
+        "bluetti-bt-lib @ https://github.com/mzpwr/bluetti-bt-lib/archive/25102e2e204f7d750afd15af736f9cacf7b9172b.zip"
     ],
-    "version": "0.2.8"
+    "version": "0.2.9"
 }

@@ -396,7 +396,7 @@ class TestNumberButtonAndSingleStateWrite(unittest.IsolatedAsyncioTestCase):
         cfg = FullDeviceConfig.from_entry(entry)
         coordinator = PollingCoordinator(hass, cfg, asyncio.Lock())
         coordinator.data = {
-            FieldName.PACK_TYPE.value: "AC60",
+            FieldName.VER_BMS.value: Decimal("1030.07"),
             f"pack_1_{FieldName.PACK_TYPE.value}": "AC60",
             f"pack_1_{FieldName.PACK_SN.value}": 2300000000002,
             f"pack_1_{FieldName.PACK_VOLTAGE.value}": Decimal("23.61"),
@@ -418,6 +418,20 @@ class TestNumberButtonAndSingleStateWrite(unittest.IsolatedAsyncioTestCase):
         await sensor_platform.async_setup_entry(hass, entry, added.extend)
 
         pack_entities = [e for e in added if e._pack_num is not None]
+        main_bms = [
+            e
+            for e in added
+            if e._pack_num is None and e._response_key == FieldName.VER_BMS.value
+        ]
+        pack1_bms = [
+            e
+            for e in pack_entities
+            if e._pack_num == 1
+            and e._response_key == f"pack_1_{FieldName.VER_BMS.value}"
+        ]
+        self.assertEqual(len(main_bms), 1)
+        self.assertEqual(len(pack1_bms), 1)
+        self.assertNotEqual(main_bms[0]._attr_unique_id, pack1_bms[0]._attr_unique_id)
         self.assertEqual(len(pack_entities), 21)  # 7 pack fields x 3 slots
 
         for ent in pack_entities:
@@ -462,3 +476,36 @@ class TestNumberButtonAndSingleStateWrite(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(get_category(FieldName.PACK_TYPE), EntityCategory.DIAGNOSTIC)
         self.assertEqual(get_category(FieldName.PACK_SN), EntityCategory.DIAGNOSTIC)
+
+    async def test_ac60_pack_sensors_partial_first_poll_keeps_packs_enabled(self):
+        hass = _make_hass()
+        addr = "AA:BB:CC:DD:EE:04"
+        entry = MagicMock()
+        entry.entry_id = "entry_ac60_partial"
+        entry.title = "AC60 Partial"
+        entry.data = {
+            "address": addr,
+            "name": "AC60",
+            "type": "AC60",
+            "use_encryption": False,
+        }
+        entry.options = {
+            "polling_interval": 20,
+            "polling_timeout": 45,
+            "max_retries": 3,
+        }
+
+        cfg = FullDeviceConfig.from_entry(entry)
+        coordinator = PollingCoordinator(hass, cfg, asyncio.Lock())
+        # Main fields succeeded, but no pack_* keys arrived on the first poll
+        coordinator.data = {FieldName.BATTERY_SOC.value: 100}
+        hass.data[DOMAIN] = {entry.entry_id: {"coordinator": coordinator}}
+
+        added = []
+        await sensor_platform.async_setup_entry(hass, entry, added.extend)
+
+        pack_entities = [e for e in added if e._pack_num is not None]
+        self.assertEqual(len(pack_entities), 21)
+        self.assertTrue(
+            all(e._attr_entity_registry_enabled_default for e in pack_entities)
+        )

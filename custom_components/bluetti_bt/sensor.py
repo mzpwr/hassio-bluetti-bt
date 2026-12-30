@@ -92,6 +92,9 @@ async def async_setup_entry(
     # Pack fields
     main_name = device_info.name
     coord_data = coordinator.data if isinstance(coordinator.data, dict) else None
+    any_pack_data = bool(coord_data) and any(
+        k.startswith("pack_") for k in coord_data
+    )
     for field in bluetti_device.pack_fields:
         field_name = FieldName(field.name)
 
@@ -105,24 +108,21 @@ async def async_setup_entry(
 
         for num in range(1, bluetti_device.max_packs + 1):
             pack_prefix = f"pack_{num}_"
-            pack_has_data = not coord_data or any(
+            pack_has_data = not any_pack_data or any(
                 k.startswith(pack_prefix) for k in coord_data
             )
-            pack_model = (
+            raw_model = (
                 coord_data.get(f"{pack_prefix}{FieldName.PACK_TYPE.value}")
                 if coord_data
                 else None
             )
+            pack_model = raw_model.strip() if isinstance(raw_model, str) else ""
             pack_device_info = DeviceInfo(
                 identifiers={(DOMAIN, f"{config.address}_pack_{num}")},
                 name=f"{main_name} Battery Pack {num}",
                 manufacturer=MANUFACTURER,
                 via_device=(DOMAIN, config.address),
-                **(
-                    {"model": pack_model}
-                    if isinstance(pack_model, str) and pack_model
-                    else {}
-                ),
+                **({"model": pack_model} if pack_model else {}),
             )
 
             if field_name == FieldName.PACK_CELL_VOLTAGES:

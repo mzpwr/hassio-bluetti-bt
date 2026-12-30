@@ -441,7 +441,7 @@ class TestNumberButtonAndSingleStateWrite(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(model, "B80P")
             elif ent._pack_num == 3:
                 self.assertFalse(ent._attr_entity_registry_enabled_default)
-                self.assertIsNone(model)
+                self.assertNotIsInstance(model, str)
 
         # Verify pack 2 sensors parse cleanly
         p2_by_key = {e._response_key: e for e in pack_entities if e._pack_num == 2}

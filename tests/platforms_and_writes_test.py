@@ -15,7 +15,12 @@ from homeassistant.helpers.entity import DeviceInfo  # noqa: E402
 
 from bluetti_bt_lib import FieldName, NumberField, OneWaySwitchField  # noqa: E402
 from bluetti_bt_lib.base_devices import BluettiDevice  # noqa: E402
-from bluetti_bt_lib.enums import ChargingMode, EL10SocMaxLevel  # noqa: E402
+from bluetti_bt_lib.enums import (  # noqa: E402
+    ChargingMode,
+    EL10Dc5521Voltage,
+    EL10DcInputSource,
+    EL10SocMaxLevel,
+)
 from bluetti_bt_lib.fields import SelectField, SwitchField  # noqa: E402
 
 import custom_components.bluetti_bt as integration  # noqa: E402
@@ -303,4 +308,42 @@ class TestNumberButtonAndSingleStateWrite(unittest.IsolatedAsyncioTestCase):
         await soc_ent.async_select_option("95%")
         coordinator.async_write_field.assert_awaited_once_with(
             FieldName.BATTERY_SOC_RANGE_END.value, "PCT95"
+        )
+
+    async def test_el10_dc5521_voltage_select_captions_and_write(self):
+        hass = _make_hass()
+        coordinator = PollingCoordinator(hass, _make_config(use_encryption=True), asyncio.Lock())
+        coordinator.async_write_field = AsyncMock(return_value=True)
+        info = _make_device_info()
+
+        dc5521_field = SelectField(
+            FieldName.CTRL_DC5521_VOLTAGE, 2085, EL10Dc5521Voltage
+        )
+        dc_src_field = SelectField(
+            FieldName.CTRL_DC_INPUT_SOURCE, 2269, EL10DcInputSource
+        )
+        dev = BluettiDevice([dc5521_field, dc_src_field])
+
+        dc5521_ent = BluettiSelect(
+            dev, "AA:BB:CC:DD:EE:01", coordinator, info, dc5521_field
+        )
+        dc_src_ent = BluettiSelect(
+            dev, "AA:BB:CC:DD:EE:01", coordinator, info, dc_src_field
+        )
+
+        self.assertEqual(dc5521_ent._attr_options, ["13.5V", "12.5V"])
+        self.assertEqual(dc_src_ent._attr_options, ["OTHER", "PV"])
+
+        coordinator.data = {
+            FieldName.CTRL_DC5521_VOLTAGE.value: EL10Dc5521Voltage.V12_5
+        }
+        dc5521_ent.async_write_ha_state = MagicMock()
+        dc5521_ent._handle_coordinator_update()
+        self.assertTrue(dc5521_ent.available)
+        self.assertEqual(dc5521_ent._attr_current_option, "12.5V")
+        dc5521_ent.async_write_ha_state.assert_called_once()
+
+        await dc5521_ent.async_select_option("13.5V")
+        coordinator.async_write_field.assert_awaited_once_with(
+            FieldName.CTRL_DC5521_VOLTAGE.value, "V13_5"
         )

@@ -25,7 +25,11 @@ See [bluetti-bt-lib](https://github.com/Patrick762/bluetti-bt-lib?tab=readme-ov-
 
 ### Fork Enhancements (`mzpwr/hassio-bluetti-bt`)
 
-This fork tracks [`mzpwr/bluetti-bt-lib`](https://github.com/mzpwr/bluetti-bt-lib) (currently pinned to `25102e2` / Wave 6c `AC180P` upgrade — see the [library docs & roadmap](https://github.com/mzpwr/bluetti-bt-lib/blob/main/docs/README.md)) and adds:
+This fork tracks [`mzpwr/bluetti-bt-lib`](https://github.com/mzpwr/bluetti-bt-lib) (currently pinned to `3dfc45b` / Wave 6d `EL10` upgrade — see the [library docs & roadmap](https://github.com/mzpwr/bluetti-bt-lib/blob/main/docs/README.md)) and adds:
+- **Wave 6d — `EL10` Profile Upgrade (`v0.2.10`)**:
+  - Pins `mzpwr/bluetti-bt-lib@3dfc45b` (PR #16: upgrades `EL10` to `36` total fields with `VER_ARM`/`VER_DSP`, writable `NumberField` ECO min-power sliders `5–10 W` / `15–30 W`, `CTRL_DC5521_VOLTAGE` on `2085`, `CTRL_GRID_STABILIZING` on `2225`, `CTRL_SYSTEM_SWITCH_RECOVERY` on `2226`, and `CTRL_DC_INPUT_SOURCE` on `2269`; grid thresholds `2258..2265` remain documented-only and unpolled).
+  - Formats `select.ctrl_dc5521_voltage` captions as `13.5V` / `12.5V` (mapping back to `V13_5` / `V12_5` on write).
+  - Adds `ctrl_dc5521_voltage` & `ctrl_dc_input_source` to `FieldCategory.py` (`CONFIG`) and `en.json`/`de.json`/`pt-BR.json` translations.
 - **Wave 6c — `AC180P` Profile Upgrade (`v0.2.9`)**:
   - Pins `mzpwr/bluetti-bt-lib@25102e2` (PR #15: upgrades `AC180P` from `25 → 30` device fields with `VER_ARM`/`VER_DSP`, writable `NumberField` ECO min-power sliders `5–10 W` / `15–30 W`, `CTRL_DISPLAY_TIMEOUT` `SelectField(DisplayMode)` on `2067`, `CTRL_GRID_STABILIZING` on `2225`, and `CTRL_SYSTEM_SWITCH_RECOVERY` on `2226`).
   - Adds `ctrl_system_switch_recovery` to `FieldCategory.py` (`CONFIG`) and `en.json`/`de.json`/`pt-BR.json` translations (plus `ctrl_grid_stabilizing` in `pt-BR.json`).

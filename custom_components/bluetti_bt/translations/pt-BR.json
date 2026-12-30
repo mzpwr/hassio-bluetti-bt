@@ -127,6 +127,8 @@
     },
     "select": {
       "ctrl_charging_mode": { "name": "Modo de carregamento" },
+      "ctrl_dc5521_voltage": { "name": "Tensão DC5521" },
+      "ctrl_dc_input_source": { "name": "Fonte de entrada CC" },
       "ctrl_eco_time_mode": { "name": "Temporizador ECO" },
       "ctrl_led_mode": { "name": "Modo do LED" },
       "soc_range_end": { "name": "SOC máximo" }

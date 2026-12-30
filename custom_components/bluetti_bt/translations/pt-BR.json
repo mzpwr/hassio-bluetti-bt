@@ -126,7 +126,8 @@
     "select": {
       "ctrl_charging_mode": { "name": "Modo de carregamento" },
       "ctrl_eco_time_mode": { "name": "Temporizador ECO" },
-      "ctrl_led_mode": { "name": "Modo do LED" }
+      "ctrl_led_mode": { "name": "Modo do LED" },
+      "soc_range_end": { "name": "SOC máximo" }
     },
     "number": {
       "soc_range_start": { "name": "SOC mínimo" },

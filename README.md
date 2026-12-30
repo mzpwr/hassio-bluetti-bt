@@ -26,8 +26,9 @@ See [bluetti-bt-lib](https://github.com/Patrick762/bluetti-bt-lib?tab=readme-ov-
 ### Fork Enhancements (`mzpwr/hassio-bluetti-bt`)
 
 This fork tracks [`mzpwr/bluetti-bt-lib`](https://github.com/mzpwr/bluetti-bt-lib) (currently pinned to `5efaf03` / Wave 6a `EL10` SOC Max Level — see the [library docs & roadmap](https://github.com/mzpwr/bluetti-bt-lib/blob/main/docs/README.md)) and adds:
-- **Wave 6a — `EL10` Upper SOC Charge Limit (`v0.2.6`)**:
+- **Wave 6a — `EL10` Upper SOC Charge Limit (`v0.2.6`–`v0.2.7`)**:
   - Pins `mzpwr/bluetti-bt-lib@5efaf03` (PR #13: adds `EL10SocMaxLevel` `SelectField` on register `2083` with presets `PCT80`/`PCT85`/`PCT90`/`PCT95`/`PCT100`, removes unused `2022`/`2023` registers from `EL10`, and supports enum instances in `build_write_command()`).
+  - Formats `select.soc_range_end` captions as `80%`, `85%`, `90%`, `95%`, `100%` (`v0.2.7`) while mapping back to enum keys on write and preserving all other select options unchanged.
   - Adds `select.soc_range_end` translations (`en.json`, `de.json`, `pt-BR.json`).
 - **Phase 2 Entity Platforms & Fast Shared Writes (`v0.2.5`)**:
   - Adds **`number.py` (`Platform.NUMBER`)** for `NumberField` sliders (`soc_range_start`/`soc_range_end` with `soc_range_start < soc_range_end` `ServiceValidationError` guard, writable ECO min power, grid max import/export power).

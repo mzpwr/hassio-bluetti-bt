@@ -76,6 +76,12 @@ def _format_select_option(field_name: str, member_name: str) -> str:
         and member_name[3:].isdigit()
     ):
         return f"{member_name[3:]}%"
+    if (
+        field_name == FieldName.CTRL_DC5521_VOLTAGE.value
+        and member_name.startswith("V")
+        and member_name[1:].replace("_", "").isdigit()
+    ):
+        return f"{member_name[1:].replace('_', '.')}V"
     return member_name
 
 

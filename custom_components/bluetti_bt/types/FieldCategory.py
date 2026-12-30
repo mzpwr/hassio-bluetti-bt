@@ -17,6 +17,8 @@ CONFIGS = [
     FieldName.BATTERY_SOC_RANGE_START,
     FieldName.CTRL_CHARGE_FROM_GRID,
     FieldName.CTRL_CHARGING_MODE,
+    FieldName.CTRL_DC5521_VOLTAGE,
+    FieldName.CTRL_DC_INPUT_SOURCE,
     FieldName.CTRL_DISPLAY_TIMEOUT,
     FieldName.CTRL_ECO,
     FieldName.CTRL_ECO_AC,

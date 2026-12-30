@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 from datetime import timedelta
 import logging
+from typing import Any
 from homeassistant.components import bluetooth
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -12,6 +13,8 @@ from bluetti_bt_lib import (
     DeviceConnection,
     DeviceReader,
     DeviceReaderConfig,
+    DeviceWriter,
+    DeviceWriterConfig,
 )
 
 from .utils import build_bluetti_device, mac_loggable
@@ -19,6 +22,7 @@ from .types import FullDeviceConfig
 
 MAX_BACKOFF_SECONDS = 300
 OFFLINE_RECOVERY_THRESHOLD = 5
+POST_WRITE_REFRESH_DELAY = 1.5
 
 
 class PollingCoordinator(DataUpdateCoordinator):
@@ -48,6 +52,7 @@ class PollingCoordinator(DataUpdateCoordinator):
         self._lock = lock
         self._ble_semaphore = ble_semaphore
         self._connection: DeviceConnection | None = None
+        self._bluetti_device = None
         self.reader = None
         self._consecutive_failures = 0
         self._last_failure_reason: str | None = None
@@ -60,6 +65,8 @@ class PollingCoordinator(DataUpdateCoordinator):
         if bluetti_device is None:
             self.logger.error("Device is unknown type: %s", config.name)
             return
+
+        self._bluetti_device = bluetti_device
 
         self._connection = DeviceConnection(
             config.address,
@@ -139,6 +146,67 @@ class PollingCoordinator(DataUpdateCoordinator):
                 await self._connection.disconnect()
             except Exception as err:
                 self.logger.debug("Error disconnecting during shutdown: %s", err)
+
+    async def async_write_field(
+        self,
+        field_name: str,
+        value: Any,
+        *,
+        refresh_after: bool = True,
+    ) -> bool:
+        """Write a writable field reusing the coordinator's shared DeviceConnection."""
+        if self._connection is None or self._bluetti_device is None:
+            self.logger.error(
+                "Cannot write %s - connection not initialized for %s",
+                field_name,
+                self.config.name,
+            )
+            return False
+
+        writer_timeout = 25 if self.config.use_encryption else 15
+        outer_timeout = 30 if self.config.use_encryption else 15
+        writer = DeviceWriter(
+            None,
+            self._bluetti_device,
+            DeviceWriterConfig(
+                timeout=writer_timeout,
+                use_encryption=self.config.use_encryption,
+            ),
+            lock=self._lock,
+            connection=self._connection,
+        )
+
+        async def _send() -> bool:
+            try:
+                async with asyncio.timeout(outer_timeout):
+                    return bool(await writer.write(field_name, value))
+            finally:
+                if self._connection is not None and self._connection.is_connected:
+                    await self._connection.disconnect()
+
+        try:
+            if self._ble_semaphore is not None:
+                async with self._ble_semaphore:
+                    sent = await _send()
+            else:
+                sent = await _send()
+        except TimeoutError:
+            self.logger.error(
+                "Timed out writing %s to device %s",
+                field_name,
+                mac_loggable(self.config.address),
+            )
+            return False
+
+        if not sent:
+            return False
+
+        if refresh_after:
+            # Allow device firmware briefly to reflect the acked write (outside BLE semaphore)
+            await asyncio.sleep(POST_WRITE_REFRESH_DELAY)
+            await self.async_request_refresh()
+
+        return True
 
     async def _read_and_disconnect(self):
         try:

@@ -1,10 +1,7 @@
-"""Bluetti BT switches."""
+"""Bluetti BT selects."""
 
 from __future__ import annotations
-import asyncio
 import logging
-import async_timeout
-from homeassistant.components import bluetooth
 from homeassistant.components.select import SelectEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
@@ -15,12 +12,12 @@ from homeassistant.helpers.update_coordinator import (
     CoordinatorEntity,
 )
 
-from bluetti_bt_lib import BluettiDevice, DeviceConnection, DeviceWriter, DeviceWriterConfig, FieldName
+from bluetti_bt_lib import BluettiDevice, FieldName
 from bluetti_bt_lib.fields import SelectField
 
 from .types import FullDeviceConfig, get_category
 from . import device_info as dev_info, get_unique_id
-from .const import DATA_BLE_SEMAPHORE, DATA_COORDINATOR, DATA_LOCK, DOMAIN
+from .const import DATA_COORDINATOR, DOMAIN
 from .coordinator import PollingCoordinator
 from .utils import build_bluetti_device, mac_loggable, unique_id_logable
 
@@ -32,8 +29,6 @@ async def async_setup_entry(
 
     config = FullDeviceConfig.from_entry(entry)
     coordinator = hass.data[DOMAIN][entry.entry_id][DATA_COORDINATOR]
-    lock = hass.data[DOMAIN][entry.entry_id][DATA_LOCK]
-    ble_semaphore = hass.data[DOMAIN].get(DATA_BLE_SEMAPHORE)
 
     logger = logging.getLogger(
         f"{__name__}.{mac_loggable(config.address).replace(':', '_')}"
@@ -47,38 +42,34 @@ async def async_setup_entry(
     logger.info("Creating selects for device with address %s", config.address)
     device_info = dev_info(entry)
 
-    # Add switches
+    # Add selects
     bluetti_device = build_bluetti_device(config.name, config.dev_type)
     if bluetti_device is None:
         logger.error("Unsupported device type: %s (%s)", config.name, config.dev_type)
         return None
 
-    switches_to_add = []
-    switch_fields = bluetti_device.get_select_fields()
-    for field in switch_fields:
+    selects_to_add = []
+    select_fields = bluetti_device.get_select_fields()
+    for field in select_fields:
         category = get_category(FieldName(field.name))
 
-        switches_to_add.append(
+        selects_to_add.append(
             BluettiSelect(
                 bluetti_device,
                 config.address,
                 coordinator,
                 device_info,
                 field,
-                lock,
                 category=category,
-                use_encryption=config.use_encryption,
-                max_retries=config.max_retries,
-                ble_semaphore=ble_semaphore,
                 logger=logger,
             )
         )
 
-    async_add_entities(switches_to_add)
+    async_add_entities(selects_to_add)
 
 
 class BluettiSelect(CoordinatorEntity, SelectEntity):
-    """Bluetti universal switch."""
+    """Bluetti universal select."""
 
     def __init__(
         self,
@@ -87,19 +78,12 @@ class BluettiSelect(CoordinatorEntity, SelectEntity):
         coordinator: PollingCoordinator,
         device_info: DeviceInfo,
         field: SelectField,
-        lock: asyncio.Lock,
         category: EntityCategory | None = None,
-        use_encryption: bool = False,
-        max_retries: int = 3,
-        ble_semaphore: asyncio.Semaphore | None = None,
         logger: logging.Logger = logging.getLogger(),
     ):
         """Init entity."""
         super().__init__(coordinator)
         self.coordinator = coordinator
-        self._use_encryption = use_encryption
-        self._max_retries = max_retries
-        self._ble_semaphore = ble_semaphore
         self._logger = logger
 
         e_name = f"{device_info.name} {field.name}"
@@ -108,7 +92,6 @@ class BluettiSelect(CoordinatorEntity, SelectEntity):
         self._field = field
         self._response_key = field.name
         self._unavailable_counter = 5
-        self._lock = lock
         self._attr_options = [e.name for e in field.e]
 
         self._attr_has_entity_name = True
@@ -124,14 +107,13 @@ class BluettiSelect(CoordinatorEntity, SelectEntity):
         return self._attr_available
 
     def _set_available(self):
-        """Set switch as available."""
+        """Set select as available (caller invokes async_write_ha_state once)."""
         self._attr_available = True
         self._unavailable_counter = 0
         self._attr_extra_state_attributes = {}
-        self.async_write_ha_state()
 
     def _set_unavailable(self, cause: str = "Unknown"):
-        """Set switch as unavailable."""
+        """Set select as unavailable."""
         self._unavailable_counter += 1
 
         self._attr_extra_state_attributes = {
@@ -149,9 +131,7 @@ class BluettiSelect(CoordinatorEntity, SelectEntity):
         """Handle updated data from the coordinator."""
 
         if self.coordinator.data is None:
-            self._logger.debug(
-                "Data from coordinator is None",
-            )
+            self._logger.debug("Data from coordinator is None")
             self._set_unavailable("Data is None")
             return
 
@@ -181,7 +161,7 @@ class BluettiSelect(CoordinatorEntity, SelectEntity):
             return
 
         self._set_available()
-        self.current_option = response_data.name
+        self._attr_current_option = response_data.name
         self.async_write_ha_state()
 
     async def async_select_option(self, option: str):
@@ -192,51 +172,4 @@ class BluettiSelect(CoordinatorEntity, SelectEntity):
             mac_loggable(self._address),
             option,
         )
-        await self.write_to_device(option)
-
-    async def _send_write(self, state: str) -> bool:
-        connection = DeviceConnection(
-            self._address,
-            use_encryption=self._use_encryption,
-            ble_device_provider=lambda: bluetooth.async_ble_device_from_address(
-                self.hass, self._address, connectable=True
-            ),
-            max_attempts=self._max_retries,
-        )
-        writer = DeviceWriter(
-            None,
-            self._bluetti_device,
-            DeviceWriterConfig(
-                timeout=25 if self._use_encryption else 15,
-                use_encryption=self._use_encryption,
-            ),
-            lock=self._lock,
-            connection=connection,
-        )
-        try:
-            async with async_timeout.timeout(30 if self._use_encryption else 15):
-                return bool(await writer.write(self._field.name, state))
-        finally:
-            await connection.disconnect()
-
-    async def write_to_device(self, state: str):
-        """Write to device."""
-
-        try:
-            if self._ble_semaphore is not None:
-                async with self._ble_semaphore:
-                    sent = await self._send_write(state)
-            else:
-                sent = await self._send_write(state)
-
-            if not sent:
-                return
-
-            # Wait until device has changed value (outside BLE semaphore)
-            await asyncio.sleep(5)
-
-        except TimeoutError:
-            self._logger.error("Timed out for device %s", mac_loggable(self._address))
-            return None
-
-        await self.coordinator.async_request_refresh()
+        await self.coordinator.async_write_field(self._field.name, option)

@@ -93,11 +93,10 @@ class BluettiBinarySensor(CoordinatorEntity, BinarySensorEntity):
         return self._attr_available
 
     def _set_available(self):
-        """Set sensor as available."""
+        """Set sensor as available (caller invokes async_write_ha_state once)."""
         self._attr_available = True
         self._unavailable_counter = 0
         self._attr_extra_state_attributes = {}
-        self.async_write_ha_state()
 
     def _set_unavailable(self, cause: str = "Unknown"):
         """Set sensor as unavailable."""

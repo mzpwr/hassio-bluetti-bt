@@ -27,6 +27,8 @@ class TestTranslationsEn(unittest.TestCase):
         self.binary_sensor_names = set()
         self.select_names = set()
         self.switch_names = set()
+        self.number_names = set()
+        self.button_names = set()
 
         for device in devices:
             for field in device.get_sensor_fields() + device.get_select_fields():
@@ -37,6 +39,10 @@ class TestTranslationsEn(unittest.TestCase):
                 self.select_names.add(field.name)
             for field in device.get_switch_fields():
                 self.switch_names.add(field.name)
+            for field in device.get_number_fields():
+                self.number_names.add(field.name)
+            for field in device.get_one_way_switch_fields():
+                self.button_names.add(field.name)
 
     def test_sensor_translations(self):
         sensor_keys = sorted(self.t["entity"]["sensor"].keys())
@@ -76,4 +82,26 @@ class TestTranslationsEn(unittest.TestCase):
                 switch_name,
                 switch_keys,
                 f"Missing translation for switch: {switch_name}",
+            )
+
+    def test_number_translations(self):
+        number_keys = sorted(self.t["entity"]["number"].keys())
+        self.assertGreater(len(number_keys), 0)
+
+        for number_name in self.number_names:
+            self.assertIn(
+                number_name,
+                number_keys,
+                f"Missing translation for number: {number_name}",
+            )
+
+    def test_button_translations(self):
+        button_keys = sorted(self.t["entity"]["button"].keys())
+        self.assertGreater(len(button_keys), 0)
+
+        for button_name in self.button_names:
+            self.assertIn(
+                button_name,
+                button_keys,
+                f"Missing translation for button: {button_name}",
             )

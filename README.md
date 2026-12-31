@@ -25,7 +25,10 @@ See [bluetti-bt-lib](https://github.com/Patrick762/bluetti-bt-lib?tab=readme-ov-
 
 ### Fork Enhancements (`mzpwr/hassio-bluetti-bt`)
 
-This fork tracks [`mzpwr/bluetti-bt-lib`](https://github.com/mzpwr/bluetti-bt-lib) (currently pinned to `94fcf0c` / Wave 6e `AC60`/`AC60P` + `B80P` expansion packs — see the [library docs & roadmap](https://github.com/mzpwr/bluetti-bt-lib/blob/main/docs/README.md)) and adds:
+This fork tracks [`mzpwr/bluetti-bt-lib`](https://github.com/mzpwr/bluetti-bt-lib) (currently pinned to `a615f53` / Wave 6f `Handsfree 1` profile upgrade — see the [library docs & roadmap](https://github.com/mzpwr/bluetti-bt-lib/blob/main/docs/README.md)) and adds:
+- **Wave 6f — `Handsfree 1` Profile Upgrade (`v0.2.12`)**:
+  - Pins `mzpwr/bluetti-bt-lib@a615f53` (PR #19: upgrades `Handsfree 1` to `30` device / `33` total fields with static `VER_ARM` (`1114`) & `VER_DSP` (`1117`), writable `NumberField` ECO min-power sliders `5–10 W` (`2016`) / `10–30 W` (`2019`), `CTRL_DISPLAY_TIMEOUT` (`2067`, `DisplayMode`), and `CTRL_GRID_STABILIZING` (`2225`)).
+  - *Upgrade note:* `Handsfree 1` ECO minimum power entities migrate from read-only `sensor` entities (`0.2.11`) to `number` sliders (`0.2.12`); old `unavailable` sensors can be removed in the HA UI.
 - **Wave 6e — `AC60`/`AC60P` + `B80P` Expansion Packs (`v0.2.11`)**:
   - Pins `mzpwr/bluetti-bt-lib@94fcf0c` (PR #18: first live-verified IoT V2 expansion-pack selector on register `7000`, 0-indexed slots `0..2`, `0.25 s` settle, empty-slot skipping, Pack 1 `VER_BMS` sync; adds `VER_ARM`/`VER_DSP`, `AC60LedMode` on `2007`, writable `NumberField` ECO min-power sliders `5–10 W` / `10–30 W`, `CTRL_DISPLAY_TIMEOUT` on `2067`, `CTRL_GRID_STABILIZING` on `2225`, and per-pack `PACK_TYPE`, `PACK_SN`, `PACK_VOLTAGE`, `PACK_BATTERY_SOC`, `BATTERY_SOH`, `BATTERY_TEMPERATURE`, `VER_BMS`).
   - Nests battery pack sub-devices under the parent station via `via_device=(DOMAIN, config.address)` and includes the pack model name (`AC60`/`B80P`) when populated.
